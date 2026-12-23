@@ -34,6 +34,12 @@ import {
   generateAiRecommendationsSchema,
   updateAiRecommendationStatusSchema,
 } from "@/types/schemas/ai-visibility-outreach";
+import {
+  checkAiReadinessSchema,
+  createAiBotKeySchema,
+  getAiBotAnalyticsSchema,
+  revokeAiBotKeySchema,
+} from "@/types/schemas/ai-bots";
 
 export const generateAiVisibilityPrompts = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
@@ -273,4 +279,48 @@ export const updateAiVisibilityRecommendationStatus = createServerFn({
       ...data,
       projectId: context.projectId,
     }),
+  );
+
+export const getAiBotAnalytics = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(getAiBotAnalyticsSchema)
+  .handler(({ data, context }) =>
+    AiVisibilityService.getBotAnalytics(
+      { ...data, projectId: context.projectId },
+      getPublicOrigin(getRequest()),
+    ),
+  );
+
+export const listAiBotKeys = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(aiProjectSchema)
+  .handler(({ context }) =>
+    AiVisibilityService.listBotKeys({ projectId: context.projectId }),
+  );
+
+export const createAiBotKey = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(createAiBotKeySchema)
+  .handler(({ data, context }) =>
+    AiVisibilityService.createBotKey({
+      ...data,
+      projectId: context.projectId,
+    }),
+  );
+
+export const revokeAiBotKey = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(revokeAiBotKeySchema)
+  .handler(({ data, context }) =>
+    AiVisibilityService.revokeBotKey({
+      ...data,
+      projectId: context.projectId,
+    }),
+  );
+
+export const checkAiReadiness = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(checkAiReadinessSchema)
+  .handler(({ context }) =>
+    AiVisibilityService.checkAiReadiness({ projectId: context.projectId }),
   );

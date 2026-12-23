@@ -19,6 +19,13 @@ import {
   updateAiRecommendationStatus,
 } from "./aiVisibilityRecommendations";
 import {
+  createProjectBotKey,
+  getBotAnalytics,
+  listProjectBotKeys,
+  revokeProjectBotKey,
+} from "./aiBotAnalytics";
+import { runAiReadinessAudit } from "./aiReadinessAudit";
+import {
   listAiResearchKeywords,
   researchAiPrompts,
   updateAiResearchKeywords,
@@ -65,4 +72,9 @@ export const AiVisibilityService = {
   listRecommendations: listAiRecommendations,
   generateRecommendations: generateAiRecommendations,
   updateRecommendationStatus: updateAiRecommendationStatus,
+  getBotAnalytics,
+  listBotKeys: listProjectBotKeys,
+  createBotKey: createProjectBotKey,
+  revokeBotKey: revokeProjectBotKey,
+  checkAiReadiness: runAiReadinessAudit,
 };

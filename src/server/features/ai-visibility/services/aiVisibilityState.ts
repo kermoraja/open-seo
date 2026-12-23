@@ -50,7 +50,7 @@ export async function getTracker(
   ] = await Promise.all([
     repo.getConfiguration(input.projectId),
     repo.listCompetitors(input.projectId),
-    repo.listRuns(input.projectId, 10),
+    repo.listRuns(input.projectId, 20),
     hasDataforseoAccess(),
     repo.getProject(input.projectId),
     isSentimentConfigured(),
