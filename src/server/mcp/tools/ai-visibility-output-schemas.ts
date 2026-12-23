@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PromptResearchStage } from "@/shared/ai-visibility";
 import { aiEngineSchema as engine } from "@/types/schemas/ai-visibility";
 import { optionalMetaOutputSchema } from "@/server/mcp/output-schemas";
+import { aiSourceEnrichmentOutput } from "./ai-visibility-outreach-output-schemas";
 
 const text = z.string();
 const nullableText = text.nullable();
@@ -180,6 +181,7 @@ export const aiSourcesOutput = z.looseObject({
       engines: z.array(z.looseObject({ engine, answerCount: count })),
       observationIds: z.array(text),
       truncated: flag,
+      enrichment: aiSourceEnrichmentOutput.nullable().optional(),
     }),
   ),
   totalCount: count,

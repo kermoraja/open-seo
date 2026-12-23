@@ -1724,3 +1724,187 @@
   line-height: 1.4;
   color: var(--o-ink-2);
 }
+
+/* ═══════════════ Source Outreach & Recommendations ═══════════════ */
+.o-area-ai-visibility .av-gap-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--o-t-xs);
+  color: var(--o-ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.o-area-ai-visibility .av-outreach-pill {
+  box-shadow: none;
+}
+.o-area-ai-visibility .av-outreach-pill[data-status="to_contact"] {
+  background: var(--o-accent-tint);
+  color: var(--o-accent-text);
+}
+.o-area-ai-visibility .av-outreach-pill[data-status="contacted"] {
+  background: color-mix(in oklab, var(--o-warn) 16%, transparent);
+  color: var(--o-warn);
+}
+.o-area-ai-visibility .av-outreach-pill[data-status="listed"] {
+  background: color-mix(in oklab, var(--o-good) 14%, transparent);
+  color: var(--o-good);
+}
+.o-area-ai-visibility .av-contact-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 6px 0 14px;
+  padding: 12px;
+  border-radius: var(--o-r-ctl);
+  background: var(--o-slab-solid);
+  box-shadow: inset 0 0 0 1px var(--o-line);
+}
+.o-area-ai-visibility .av-contact-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.o-area-ai-visibility .av-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+}
+.o-area-ai-visibility .av-contact-grid dt {
+  font-size: var(--o-t-xs);
+  color: var(--o-ink-3);
+  margin-bottom: 2px;
+}
+.o-area-ai-visibility .av-contact-grid dd {
+  margin: 0;
+  font-size: var(--o-t-sm);
+  color: var(--o-ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.o-area-ai-visibility .av-contact-email {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.o-area-ai-visibility .av-contact-email a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  color: var(--o-accent-text);
+}
+.o-area-ai-visibility .av-contact-socials {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.o-area-ai-visibility .av-contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  color: var(--o-accent-text);
+  font-size: var(--o-t-xs);
+  text-decoration: none;
+}
+.o-area-ai-visibility .av-contact-link:hover {
+  text-decoration: underline;
+}
+.o-area-ai-visibility .av-contact-empty {
+  margin: 0;
+  font-size: var(--o-t-xs);
+  color: var(--o-ink-2);
+}
+.o-area-ai-visibility .av-contact-notes {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.o-area-ai-visibility .av-contact-notes textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--o-r-ctl);
+  background: var(--o-fill);
+  box-shadow: inset 0 0 0 1px var(--o-line);
+  color: var(--o-ink);
+  font: inherit;
+  font-size: var(--o-t-xs);
+  resize: vertical;
+}
+.o-area-ai-visibility .av-contact-notes textarea:focus-visible {
+  outline: 2px solid var(--o-focus);
+  outline-offset: 1px;
+}
+.o-area-ai-visibility .av-recs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 var(--o-pad) var(--o-pad);
+}
+.o-area-ai-visibility .av-rec-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--o-r-ctl);
+  background: var(--o-slab-solid);
+  box-shadow: inset 0 0 0 1px var(--o-line);
+}
+.o-area-ai-visibility .av-rec-card[data-status="done"],
+.o-area-ai-visibility .av-rec-card[data-status="dismissed"] {
+  opacity: 0.72;
+}
+.o-area-ai-visibility .av-rec-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.o-area-ai-visibility .av-rec-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.o-area-ai-visibility .av-rec-priority {
+  box-shadow: none;
+}
+.o-area-ai-visibility .av-rec-priority[data-priority="high"] {
+  background: color-mix(in oklab, var(--o-bad) 14%, transparent);
+  color: var(--o-bad);
+}
+.o-area-ai-visibility .av-rec-priority[data-priority="medium"] {
+  background: color-mix(in oklab, var(--o-warn) 16%, transparent);
+  color: var(--o-warn);
+}
+.o-area-ai-visibility .av-rec-priority[data-priority="low"] {
+  background: var(--o-fill);
+  color: var(--o-ink-2);
+}
+.o-area-ai-visibility .av-rec-title {
+  margin: 0;
+  font-size: var(--o-t-sm);
+  font-weight: 600;
+  color: var(--o-ink);
+}
+.o-area-ai-visibility .av-rec-desc {
+  margin: 0;
+  font-size: var(--o-t-xs);
+  line-height: 1.5;
+  color: var(--o-ink-2);
+}
+.o-area-ai-visibility .av-rec-evidence {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  font-size: var(--o-t-xs);
+  line-height: 1.45;
+  color: var(--o-ink-3);
+}

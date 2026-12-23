@@ -21,6 +21,10 @@ import {
   type ObservationRow,
   type RunRow,
 } from "../repositories/AiVisibilityRepository";
+import {
+  listSourceEnrichmentsByDomains,
+  normalizeEnrichmentDomain,
+} from "../repositories/aiSourceEnrichmentRepository";
 import type { ObservationWithPrompt } from "../repositories/AiVisibilityRepository";
 import { markdownToText } from "../providers/aiEvidence";
 import {
@@ -390,9 +394,18 @@ export async function loadAiSources(input: AiSourcesInput): Promise<AiSources> {
     (a, b) => b.answerCount - a.answerCount || a.key.localeCompare(b.key),
   );
   const offset = Number(input.cursor ?? 0);
+  const pageRows = rows.slice(offset, offset + input.limit);
+  const enrichments = await listSourceEnrichmentsByDomains(
+    input.projectId,
+    pageRows.map((row) => row.domain),
+  );
   return {
     runId: first.runId,
-    rows: rows.slice(offset, offset + input.limit),
+    rows: pageRows.map((row) => ({
+      ...row,
+      enrichment:
+        enrichments.get(normalizeEnrichmentDomain(row.domain)) ?? null,
+    })),
     totalCount: rows.length,
     nextCursor:
       offset + input.limit < rows.length ? String(offset + input.limit) : null,

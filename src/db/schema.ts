@@ -78,6 +78,8 @@ export const {
   aiObservations,
   aiSources,
   aiMatches,
+  aiSourceEnrichment,
+  aiRecommendations,
   localRankTrackers,
   localRankChecks,
   localRankKeywords,

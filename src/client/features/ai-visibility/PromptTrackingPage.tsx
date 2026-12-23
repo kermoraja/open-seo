@@ -28,6 +28,7 @@ import { AnalyzeSentimentButton } from "./AnalyzeSentimentButton";
 import { CompetitorsView } from "./CompetitorsView";
 import { CitationsView } from "./CitationsView";
 import { PromptsView } from "./PromptsView";
+import { RecommendationsView } from "./RecommendationsView";
 import { TopicsView } from "./TopicsView";
 import { ViewSwitch, type PromptTrackingTab } from "./PromptTrackingTabs";
 import { PromptTrackingDialogs } from "./PromptTrackingDialogs";
@@ -348,6 +349,14 @@ function PromptTrackingContent({
                 key={currentRun?.id ?? "new"}
                 projectId={projectId}
                 state={state}
+                runId={currentRun?.id}
+                collecting={busy}
+                views={views}
+              />
+            )}
+            {tab === "recommendations" && (
+              <RecommendationsView
+                projectId={projectId}
                 runId={currentRun?.id}
                 collecting={busy}
                 views={views}

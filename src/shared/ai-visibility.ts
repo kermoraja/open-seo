@@ -208,6 +208,7 @@ import type {
   AiSentimentSummary,
   AiTrendBrandShare,
 } from "./ai-visibility-metrics";
+import type { AiSourceEnrichment } from "./ai-visibility-outreach";
 export type {
   AiSentiment,
   AiSentimentBackfillResult,
@@ -314,6 +315,7 @@ export interface AiSourceRow {
   engines: { engine: AiEngine; answerCount: number }[];
   observationIds: string[];
   truncated: boolean;
+  enrichment?: AiSourceEnrichment | null;
 }
 export interface AiSources {
   runId: string | null;

@@ -186,3 +186,73 @@ export const aiMatches = sqliteTable(
     ),
   ],
 );
+
+// On-demand contact & authority enrichment for cited third-party sources.
+export const aiSourceEnrichment = sqliteTable(
+  "ai_source_enrichment",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    domain: text("domain").notNull(),
+    url: text("url"),
+    domainRank: integer("domain_rank"),
+    referringDomains: integer("referring_domains"),
+    authorName: text("author_name"),
+    contactEmail: text("contact_email"),
+    contactUrl: text("contact_url"),
+    socialLinksJson: text("social_links_json"),
+    notes: text("notes"),
+    outreachStatus: text("outreach_status", {
+      enum: ["none", "to_contact", "contacted", "listed", "ignored"],
+    })
+      .notNull()
+      .default("none"),
+    enrichedAt: text("enriched_at"),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("ai_source_enrichment_project_domain_idx").on(
+      t.projectId,
+      t.domain,
+    ),
+  ],
+);
+
+// LLM-generated GEO/AEO recommendations grounded in a tracking run.
+export const aiRecommendations = sqliteTable(
+  "ai_recommendations",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    runId: text("run_id").references(() => aiRuns.id, { onDelete: "set null" }),
+    category: text("category", {
+      enum: ["outreach", "content", "sentiment", "citation"],
+    }).notNull(),
+    priority: text("priority", {
+      enum: ["high", "medium", "low"],
+    }).notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    targetTopic: text("target_topic"),
+    targetUrl: text("target_url"),
+    evidenceJson: text("evidence_json"),
+    status: text("status", {
+      enum: ["open", "done", "dismissed"],
+    })
+      .notNull()
+      .default("open"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    index("ai_recommendations_project_created_idx").on(
+      t.projectId,
+      t.createdAt,
+    ),
+    index("ai_recommendations_project_status_idx").on(t.projectId, t.status),
+  ],
+);
