@@ -25,6 +25,11 @@ The project-context tools are free and shared with the app and other agents.
 
 - `get_ai_visibility_results`, `get_ai_visibility_sources`, `get_ai_visibility_answer`: the evidence. Read one run-wide results call, one run-wide sources call with the same `runId`, then answers you need to verify.
 - `get_ai_visibility_trend`: whether visibility is moving, when the tracker has comparable history. Never compute a trend yourself from separate result calls.
+- `check_ai_readiness`: checks `robots.txt`, `llms.txt`, `llms-full.txt`, and allow/block rules for 18 AI crawlers in one call.
+- `get_ai_bot_analytics`: checks recorded AI crawler traffic, crawl errors (4xx/5xx), AI referrals, and `crawledVsCited` gaps when bot tracking is active.
+- `get_ai_visibility_recommendations` / `generate_ai_visibility_recommendations`: read or generate saved GEO/AEO recommendations tied to a run.
+- `enrich_ai_visibility_source` / `update_ai_visibility_source_outreach`: fetch public contact details and track outreach status for a cited source domain.
+- `analyze_ai_visibility_sentiment`: backfill LLM sentiment analysis on older or partially analyzed runs.
 - `research_ai_visibility_prompts`: the questions around a prompt group and the sources ChatGPT cites for them (US English only).
 - `explore_prompt`: asks ChatGPT one prompt through its API and returns the answer, citations and `fanOutQueries`, the web searches the model ran before answering. Charged at actual usage per uncached answer; cached answers are free for seven days. Requires a paid plan in hosted mode.
 - `estimate_ai_visibility_cost`, `save_ai_visibility_tracker`, `set_ai_visibility_schedule`, `run_ai_visibility_check`, `get_ai_visibility_run`: only for the first-run path below.
@@ -79,7 +84,7 @@ Tracked answers show what gets cited but not why. For the one or two gap prompts
 
 ### 4. Check the owned side
 
-- **Access**: read the site's `robots.txt` and check whether it blocks AI crawlers (`GPTBot`, `OAI-SearchBot`, `ChatGPT-User`, `Google-Extended`, `PerplexityBot`, `ClaudeBot`). Blocking `OAI-SearchBot` or the whole site is a real barrier for ChatGPT search; blocking `GPTBot` or `Google-Extended` affects model training, not live answers. Report what is blocked and what that rule controls; do not overstate it.
+- **Access**: call `check_ai_readiness` first instead of manually scraping `robots.txt`. It checks `robots.txt`, `llms.txt`, `llms-full.txt`, and allow/block rules for 18 AI crawlers (`GPTBot`, `OAI-SearchBot`, `ChatGPT-User`, `Google-Extended`, `PerplexityBot`, `ClaudeBot`, and more). Blocking `OAI-SearchBot` or the whole site is a real barrier for ChatGPT search; blocking `GPTBot` or `Google-Extended` affects model training, not live answers. Report what is blocked and what that rule controls; do not overstate it. Also call `get_ai_bot_analytics` to see whether AI crawlers are hitting 4xx/5xx errors or crawling owned pages that are not yet cited (`crawled_not_cited`).
 - **The page that should be cited**: for each leading gap, find the owned page that best answers that prompt. Read it next to the most-cited competing page. Does it answer the question directly near the top, with specific facts, prices, comparisons or examples the cited page has? Is it reachable without logging in or running JavaScript-only content? If no owned page answers the question, that is the finding.
 - **Search behind the answer**: when `explore_prompt` returned fan-out queries, run `get_serp_results` for the one or two that match the gap best. A cited page that ranks for those searches while the owned page does not explains the citation, and points the recommendation at that page and query.
 
@@ -116,7 +121,7 @@ In chat, give the finding in plain language. For example, "We asked about invoic
 
 - Observations come from the selected prompts, engines, market and run. They are not all AI conversations, a ranking, or traffic. Say which run and coverage they come from.
 - A cited page appearing next to a competitor does not prove the page mentions that competitor. Read it before claiming so.
-- Recommendations are hypotheses grounded in evidence, not promises of future mentions or citations. Do not invent visibility scores, share of voice or sentiment.
+- Recommendations are hypotheses grounded in evidence, not promises of future mentions or citations. Use visibility scores, share of voice, and sentiment only when returned by the tools; never invent or estimate them when missing.
 - Few prompts mean fragile rates: one answer per prompt and engine. With fewer than about ten neutral prompts, say the sample is small and treat the findings as directions to check, not conclusions.
 - An `explore_prompt` answer comes from the model's API, not the consumer site the tracker observes, and it is one sample. Use it to explain why a page gets cited; never fold it into mention or citation rates.
 - Use `get_ai_visibility_trend` for any claim about change, and only when it reports `comparable`.

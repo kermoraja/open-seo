@@ -19,6 +19,7 @@ import { skills } from "./skills";
 // MCP also marks paid lookups as non-read-only because they spend credits.
 const projectWrites = new Set([
   "add_rank_tracking_keywords",
+  "analyze_ai_visibility_sentiment",
   "archive_rank_tracker",
   "complete_ai_research_setup",
   "create_rank_tracker",

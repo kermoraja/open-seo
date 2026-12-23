@@ -271,6 +271,13 @@ export const aiExportOutput = z.looseObject({
   expiresAt: text,
   format: z.enum(["json", "csv"]),
 });
+export const aiSentimentBackfillOutput = z.looseObject({
+  runId: text,
+  analyzed: count,
+  skipped: count,
+  failed: count,
+  remaining: count,
+});
 
 // A root object keeps MCP's output contract compatible with SDK clients while
 // retaining a concrete schema for every successful payload and safe error.

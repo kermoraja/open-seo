@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { AiVisibilityError } from "@/server/features/ai-visibility/services/aiVisibilityErrors";
 import { createOpenSeoMcpServer } from "@/server/mcp/server";
 import * as definitions from "./ai-visibility-tools";
+import { analyzeAiVisibilitySentimentTool } from "./ai-visibility-outreach-tools";
 import { makeToolContext, textContent } from "./tool-test-support";
 
 const mocks = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
     getAnswer: vi.fn(),
     getSources: vi.fn(),
     exportData: vi.fn(),
+    analyzeSentiment: vi.fn(),
   },
 }));
 vi.mock("cloudflare:workers", () => ({
@@ -286,5 +288,46 @@ describe("AI visibility assistant tools", () => {
     expect(schema.safeParse({ status: "error", message: "bad" }).success).toBe(
       false,
     );
+  });
+  it("analyzes sentiment and surfaces configuration errors cleanly", async () => {
+    const sentiment = {
+      runId,
+      analyzed: 5,
+      skipped: 1,
+      failed: 0,
+      remaining: 2,
+    };
+    mocks.service.analyzeSentiment.mockResolvedValueOnce(sentiment);
+    const ok = await analyzeAiVisibilitySentimentTool.handler(
+      { projectId, runId, limit: 10 },
+      context,
+    );
+    expect(mocks.service.analyzeSentiment).toHaveBeenCalledWith({
+      projectId,
+      runId,
+      limit: 10,
+    });
+    expect(
+      analyzeAiVisibilitySentimentTool.config.outputSchema.safeParse(
+        ok.structuredContent,
+      ).success,
+    ).toBe(true);
+    expect(textContent(ok)).toContain("Analyzed 5 observations");
+
+    mocks.service.analyzeSentiment.mockRejectedValueOnce(
+      new AiVisibilityError(
+        "SENTIMENT_NOT_CONFIGURED",
+        "Configure AI_SENTIMENT_* or OPENROUTER_API_KEY to run sentiment analysis.",
+      ),
+    );
+    const err = await analyzeAiVisibilitySentimentTool.handler(
+      { projectId, runId, limit: 10 },
+      context,
+    );
+    expect(err.isError).toBe(true);
+    expect(err.structuredContent).toMatchObject({
+      status: "error",
+      code: "SENTIMENT_NOT_CONFIGURED",
+    });
   });
 });

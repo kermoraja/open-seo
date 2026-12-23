@@ -193,8 +193,20 @@ export const aiExportSchema = aiResultsSchema.extend({
   format: z.enum(["json", "csv"]).default("json"),
 });
 export const analyzeAiSentimentSchema = aiProjectSchema.extend({
-  runId: z.string().uuid().optional(),
-  limit: z.number().int().min(1).max(100).default(30),
+  runId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe("Optional run ID to analyze. Defaults to the latest run."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(30)
+    .describe(
+      "Maximum unanalyzed observations to process in this call (1-100, default 30).",
+    ),
 });
 
 export type AiTrackerPatch = z.infer<typeof aiTrackerPatchSchema>;

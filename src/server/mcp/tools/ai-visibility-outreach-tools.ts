@@ -12,7 +12,11 @@ import {
   updateAiRecommendationStatusSchema,
   updateAiSourceOutreachSchema,
 } from "@/types/schemas/ai-visibility-outreach";
-import { aiToolOutput } from "./ai-visibility-output-schemas";
+import { analyzeAiSentimentSchema } from "@/types/schemas/ai-visibility";
+import {
+  aiSentimentBackfillOutput,
+  aiToolOutput,
+} from "./ai-visibility-output-schemas";
 import {
   aiRecommendationOutput,
   aiRecommendationsOutput,
@@ -166,4 +170,18 @@ export const updateAiVisibilityRecommendationStatusTool = defineOutreachTool({
   execute: (s, a) => s.updateRecommendationStatus(a),
   summarize: (d) =>
     `Updated recommendation "${d.title}" status to ${d.status}.`,
+});
+
+export const analyzeAiVisibilitySentimentTool = defineOutreachTool({
+  name: "analyze_ai_visibility_sentiment",
+  title: "Analyze AI visibility sentiment",
+  description:
+    "Run LLM-based brand sentiment classification on unanalyzed answers in the latest (or specified) AI visibility run, updating per-brand sentiment label, score (-100..100), and summary. New runs analyze sentiment automatically; use this to backfill older or partially analyzed runs. Requires an LLM configured for sentiment analysis. If remaining > 0, call again to continue.",
+  input: analyzeAiSentimentSchema,
+  output: aiSentimentBackfillOutput,
+  readOnly: false,
+  openWorld: true,
+  execute: (s, a) => s.analyzeSentiment(a),
+  summarize: (d) =>
+    `Analyzed ${d.analyzed} observations for run ${d.runId} (${d.skipped} skipped, ${d.failed} failed, ${d.remaining} remaining).`,
 });

@@ -3,11 +3,18 @@ import { aiProjectSchema } from "./ai-visibility";
 
 export const aiBotDaysSchema = z
   .union([z.literal(7), z.literal(30), z.literal(90)])
-  .default(30);
+  .default(30)
+  .describe("Time window in days: 7, 30, or 90. Defaults to 30.");
 
 export const getAiBotAnalyticsSchema = aiProjectSchema.extend({
   days: aiBotDaysSchema,
-  runId: z.string().uuid().optional(),
+  runId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe(
+      "Optional AI visibility run ID to compare crawled pages against cited pages. Defaults to the latest run.",
+    ),
 });
 
 export const createAiBotKeySchema = aiProjectSchema.extend({

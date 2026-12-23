@@ -22,11 +22,16 @@ import {
   exportAiVisibilityDataTool,
 } from "@/server/mcp/tools/ai-visibility-tools";
 import {
+  getAiBotAnalyticsTool,
+  checkAiReadinessTool,
+} from "@/server/mcp/tools/ai-visibility-bots-tools";
+import {
   enrichAiVisibilitySourceTool,
   updateAiVisibilitySourceOutreachTool,
   getAiVisibilityRecommendationsTool,
   generateAiVisibilityRecommendationsTool,
   updateAiVisibilityRecommendationStatusTool,
+  analyzeAiVisibilitySentimentTool,
 } from "@/server/mcp/tools/ai-visibility-outreach-tools";
 import { submitIndexNowUrlsTool } from "@/server/mcp/tools/submit-indexnow-urls";
 import { getBacklinksOverviewTool } from "@/server/mcp/tools/get-backlinks-overview";
@@ -246,6 +251,9 @@ export function registerOpenSeoTools(
   register(getAiVisibilityRecommendationsTool);
   register(generateAiVisibilityRecommendationsTool);
   register(updateAiVisibilityRecommendationStatusTool);
+  register(analyzeAiVisibilitySentimentTool);
+  register(getAiBotAnalyticsTool);
+  register(checkAiReadinessTool);
   register(createRankTrackerTool);
   register(getRankTrackerTool);
   register(getRankHistoryTool);
