@@ -195,14 +195,12 @@ async function persistAnswer(input: {
       .where(eq(aiMatches.observationId, input.observationId)),
     // Multi-row inserts keep the transaction to a few round trips, so a
     // collect step saving many answers does not hold pooled connections. D1
-    // allows 100 bound parameters per statement: 6 columns per source and 8
+    // allows 100 bound parameters per statement: 6 columns per source and 12
     // per match.
     ...chunk(input.sources, 16).map((rows) =>
       tx.insert(aiSources).values(rows),
     ),
-    ...chunk(input.matches, 12).map((rows) =>
-      tx.insert(aiMatches).values(rows),
-    ),
+    ...chunk(input.matches, 8).map((rows) => tx.insert(aiMatches).values(rows)),
     tx
       .update(aiObservations)
       .set(input.values)

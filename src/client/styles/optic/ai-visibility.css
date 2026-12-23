@@ -1681,3 +1681,46 @@
 .av-engine-opt:has(input:disabled):hover {
   background: none;
 }
+
+/* ═══════════════ Sentiment, SoV Trend & Topics ═══════════════ */
+.o-area-ai-visibility .av-sent {
+  gap: 4px;
+  box-shadow: none;
+}
+.o-area-ai-visibility .av-sent-score {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.o-area-ai-visibility .av-sent[data-sentiment="positive"] {
+  background: color-mix(in oklab, var(--o-good) 14%, transparent);
+  color: var(--o-good);
+}
+.o-area-ai-visibility .av-sent[data-sentiment="neutral"] {
+  background: var(--o-fill);
+  color: var(--o-ink-2);
+}
+.o-area-ai-visibility .av-sent[data-sentiment="negative"] {
+  background: color-mix(in oklab, var(--o-bad) 14%, transparent);
+  color: var(--o-bad);
+}
+.o-area-ai-visibility .av-sov-wrap {
+  padding: 12px var(--o-pad) 16px;
+  border-top: 1px solid var(--o-line-soft, var(--o-line));
+}
+.o-area-ai-visibility .av-sov-key {
+  flex-wrap: wrap;
+}
+.o-area-ai-visibility .av-topic-name {
+  font-weight: 500;
+  color: var(--o-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-area-ai-visibility .av-ev-sent-reason {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  font-size: var(--o-t-xs);
+  line-height: 1.4;
+  color: var(--o-ink-2);
+}

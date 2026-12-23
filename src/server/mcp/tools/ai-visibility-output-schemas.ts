@@ -27,6 +27,7 @@ export const aiRunOutput = z.looseObject({
 export const aiTrackerOutput = z.looseObject({
   configured: flag,
   providerConfigured: flag,
+  sentimentConfigured: flag.optional(),
   tracker: z
     .looseObject({
       id: text,
@@ -99,6 +100,9 @@ const observation = z.looseObject({
       mentioned: flag,
       cited: flag,
       firstMention: count.nullable(),
+      sentiment: z.enum(["positive", "neutral", "negative"]).nullable(),
+      sentimentScore: z.number().int().min(-100).max(100).nullable(),
+      sentimentSummary: nullableText,
     }),
   ),
   answerStatus: z.enum(["answered", "no_answer"]).nullable(),
@@ -122,6 +126,12 @@ export const aiResultsOutput = z.looseObject({
       citations: count,
       positionTotal: count,
       positionCount: count,
+      positiveCount: count,
+      neutralCount: count,
+      negativeCount: count,
+      sentimentScoreTotal: z.number(),
+      sentimentScoreCount: count,
+      visibilityScore: z.number().min(0).max(100).nullable(),
     }),
   ),
   coverage: coverage.extend({ noAnswer: count }),
@@ -215,6 +225,30 @@ export const aiTrendOutput = z.looseObject({
   previous: trendPeriod,
   mentions: trendMetric,
   citations: trendMetric,
+  visibilityScore: trendMetric,
+  sentiment: z.looseObject({
+    currentScore: z.number().min(-100).max(100).nullable(),
+    positive: count,
+    neutral: count,
+    negative: count,
+    analyzed: count,
+  }),
+  brandShares: z.array(
+    z.looseObject({
+      domain: text,
+      name: text,
+      own: flag,
+      latestShare: rate,
+      series: z.array(
+        z.looseObject({
+          runId: text,
+          createdAt: text,
+          share: rate,
+          mentions: count,
+        }),
+      ),
+    }),
+  ),
   engines: z.array(
     z.looseObject({ engine, mentions: trendMetric, citations: trendMetric }),
   ),
@@ -224,6 +258,8 @@ export const aiTrendOutput = z.looseObject({
       createdAt: text,
       mentionRate: rate,
       citationRate: rate,
+      visibilityScore: rate,
+      shareOfVoice: rate,
       coverage: trendCoverage,
     }),
   ),

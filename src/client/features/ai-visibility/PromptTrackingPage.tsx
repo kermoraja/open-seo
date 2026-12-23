@@ -24,14 +24,17 @@ import {
 import type { AiTrackerPatch } from "@/types/schemas/ai-visibility";
 import type { ProjectMarket } from "@/client/features/projects/types";
 import { DEFAULT_LOCATION_CODE } from "@/shared/keyword-locations";
+import { AnalyzeSentimentButton } from "./AnalyzeSentimentButton";
 import { CompetitorsView } from "./CompetitorsView";
 import { CitationsView } from "./CitationsView";
 import { PromptsView } from "./PromptsView";
+import { TopicsView } from "./TopicsView";
 import { ViewSwitch, type PromptTrackingTab } from "./PromptTrackingTabs";
-import { TrackerEditor, TrackerEditorMode } from "./TrackerEditor";
-import { prefetchRunNowCost, TrackingCostReview } from "./TrackingCostReview";
+import { PromptTrackingDialogs } from "./PromptTrackingDialogs";
+import { TrackerEditorMode } from "./TrackerEditor";
+import { prefetchRunNowCost } from "./TrackingCostReview";
 import { shareOfVoice } from "@/shared/ai-visibility-results";
-import { TrackingOverview } from "./TrackingOverview";
+import { DEFAULT_AI_TREND_DAYS, TrackingOverview } from "./TrackingOverview";
 import { VisibilityExport } from "./VisibilityExport";
 import {
   DESCRIPTION,
@@ -42,7 +45,6 @@ import {
   TrackingSkeleton,
 } from "./TrackingParts";
 import { TrackingScheduleSummary } from "./TrackingScheduleSummary";
-import { PromptEditor, TrackerPatchReview } from "./TrackerPatchReview";
 import {
   AiLoadFailed,
   aiRunResultsQueryOptions,
@@ -122,6 +124,9 @@ function PromptTrackingContent({
       : state.recentRuns[0]) ?? null;
   const progress = useAiRunProgress(projectId, currentRun);
   const results = useQuery(aiRunResultsQueryOptions(projectId, currentRun?.id));
+  const trendQuery = useQuery(
+    aiTrendQueryOptions(projectId, DEFAULT_AI_TREND_DAYS),
+  );
   const tracker = state.tracker;
   const ownBrand = state.brands.find((brand) => brand.own);
   const activePrompts = state.prompts.filter(
@@ -191,6 +196,7 @@ function PromptTrackingContent({
       tab={tab}
       counts={{
         prompts: state.prompts.filter((prompt) => !prompt.archived).length,
+        topics: state.topics.length,
         competitors: state.brands.filter((brand) => !brand.own).length,
       }}
     />
@@ -212,6 +218,13 @@ function PromptTrackingContent({
             actions={
               state.configured ? (
                 <>
+                  <AnalyzeSentimentButton
+                    projectId={projectId}
+                    run={currentRun}
+                    rows={results.data}
+                    busy={busy}
+                    configured={state.sentimentConfigured}
+                  />
                   <button
                     type="button"
                     className="o-btn o-btn-quiet"
@@ -304,12 +317,25 @@ function PromptTrackingContent({
                 reducePending={reduceTracking.isPending}
               />
             )}
+            {tab === "topics" && (
+              <TopicsView
+                state={state}
+                runId={currentRun?.id}
+                rows={results.data}
+                loading={results.isLoading}
+                error={results.error}
+                retry={() => void results.refetch()}
+                collecting={busy}
+                views={views}
+              />
+            )}
             {tab === "competitors" && (
               <CompetitorsView
                 projectId={projectId}
                 state={state}
                 runId={currentRun?.id}
                 rows={results.data}
+                trend={trendQuery.data}
                 loading={results.isLoading}
                 error={results.error}
                 retry={() => void results.refetch()}
@@ -330,77 +356,26 @@ function PromptTrackingContent({
           </>
         )}
       </PageFrame>
-      {editorMode && (
-        <TrackerEditor
-          projectId={projectId}
-          state={state}
-          defaultMarket={defaultMarket}
-          mode={editorMode}
-          open={!managingTracking}
-          schedule={schedule}
-          onManageTracking={() => setManagingTracking(true)}
-          onClose={() => setEditorMode(null)}
-          onSaved={saved}
-        />
-      )}
-      {managingTracking && (
-        <TrackerEditor
-          projectId={projectId}
-          state={state}
-          defaultMarket={defaultMarket}
-          mode={TrackerEditorMode.Settings}
-          schedule={schedule}
-          onClose={() => setManagingTracking(false)}
-          onSaved={(next, run) => {
-            saved(next, run, false);
-            setManagingTracking(false);
-          }}
-        />
-      )}
-      {costMode && tracker && (
-        <TrackingCostReview
-          projectId={projectId}
-          tracker={tracker}
-          mode={costMode}
-          onClose={() => setCostMode(null)}
-          onStarted={(run) => {
-            setCostMode(null);
-            setSelectedRun(run);
-            void queryClient.invalidateQueries({
-              queryKey: aiVisibilityKey(projectId),
-            });
-            toast.success(
-              run
-                ? "Run started"
-                : tracker.enabled
-                  ? "Tracking schedule saved"
-                  : "Tracking scheduled",
-            );
-          }}
-        />
-      )}
-      {editingPrompt && (
-        <PromptEditor
-          prompt={editingPrompt}
-          state={state}
-          pending={reduceTracking.isPending}
-          onClose={() => setEditingPrompt(null)}
-          onReview={(patch) => {
-            setEditingPrompt(null);
-            setChange(patch);
-          }}
-          onMove={(patch) => reduceTracking.mutate(patch)}
-        />
-      )}
-      {change && (
-        <TrackerPatchReview
-          projectId={projectId}
-          state={state}
-          patch={change}
-          onClose={() => setChange(null)}
-          onSaved={saved}
-        />
-      )}
+      <PromptTrackingDialogs
+        projectId={projectId}
+        state={state}
+        defaultMarket={defaultMarket}
+        editorMode={editorMode}
+        managingTracking={managingTracking}
+        costMode={costMode}
+        editingPrompt={editingPrompt}
+        change={change}
+        schedule={schedule}
+        reducePending={reduceTracking.isPending}
+        onSetEditorMode={setEditorMode}
+        onSetManagingTracking={setManagingTracking}
+        onSetCostMode={setCostMode}
+        onSetEditingPrompt={setEditingPrompt}
+        onSetChange={setChange}
+        onSetSelectedRun={setSelectedRun}
+        onSaved={saved}
+        onReduce={(patch) => reduceTracking.mutate(patch)}
+      />
     </>
   );
 }

@@ -11,6 +11,7 @@ import {
 } from "./aiVisibilityResults";
 import { exportAiData } from "./aiVisibilityExport";
 import { loadAiTrend, loadAiTrendBreakdown } from "./aiVisibilityTrend";
+import { analyzeRunSentiment } from "./aiVisibilitySentiment";
 import {
   listAiResearchKeywords,
   researchAiPrompts,
@@ -52,4 +53,5 @@ export const AiVisibilityService = {
   getTrendBreakdown: loadAiTrendBreakdown,
   getAnswer: loadAiAnswer,
   exportData: exportAiData,
+  analyzeSentiment: analyzeRunSentiment,
 };

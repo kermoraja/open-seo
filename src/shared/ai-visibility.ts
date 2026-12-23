@@ -146,6 +146,7 @@ export interface AiTrackerState {
   capabilities: AiCapability[];
   recentRuns: AiRun[];
   providerConfigured: boolean;
+  sentimentConfigured: boolean;
 }
 export interface AiResearchedPrompt {
   text: string;
@@ -202,6 +203,19 @@ export interface AiCostEstimate {
   currency: "USD";
   warnings: string[];
 }
+import type {
+  AiSentiment,
+  AiSentimentSummary,
+  AiTrendBrandShare,
+} from "./ai-visibility-metrics";
+export type {
+  AiSentiment,
+  AiSentimentBackfillResult,
+  AiSentimentSummary,
+  AiTopicSummary,
+  AiTrendBrandShare,
+} from "./ai-visibility-metrics";
+
 export interface AiBrandResult {
   name: string;
   domain: string;
@@ -210,6 +224,9 @@ export interface AiBrandResult {
   cited: boolean;
   /** Character offset of the first mention in the answer, or null. */
   firstMention: number | null;
+  sentiment: AiSentiment | null;
+  sentimentScore: number | null;
+  sentimentSummary: string | null;
 }
 export interface AiObservationRow {
   id: string;
@@ -237,6 +254,12 @@ export interface AiBrandSummary {
   /** Sum and count of mention positions (1 = named first) in answers naming it. */
   positionTotal: number;
   positionCount: number;
+  positiveCount: number;
+  neutralCount: number;
+  negativeCount: number;
+  sentimentScoreTotal: number;
+  sentimentScoreCount: number;
+  visibilityScore: number | null;
 }
 export interface AiResults {
   runId: string | null;
@@ -344,6 +367,9 @@ export interface AiTrend {
   previous: AiTrendPeriod;
   mentions: AiTrendMetric;
   citations: AiTrendMetric;
+  visibilityScore: AiTrendMetric;
+  sentiment: AiSentimentSummary;
+  brandShares: AiTrendBrandShare[];
   engines: {
     engine: AiEngine;
     mentions: AiTrendMetric;
@@ -355,6 +381,8 @@ export interface AiTrend {
     createdAt: string;
     mentionRate: number | null;
     citationRate: number | null;
+    visibilityScore: number | null;
+    shareOfVoice: number | null;
     coverage: AiTrendCoverage;
   }[];
 }

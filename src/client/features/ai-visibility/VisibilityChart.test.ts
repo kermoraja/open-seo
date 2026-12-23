@@ -13,6 +13,8 @@ const run = (
   createdAt,
   mentionRate,
   citationRate: null,
+  visibilityScore: null,
+  shareOfVoice: null,
   coverage: { runs: 1, expected: 10, answered, noAnswer: 0, failed: 0 },
 });
 

@@ -192,6 +192,10 @@ export const aiAnswerSchema = aiProjectSchema.extend({
 export const aiExportSchema = aiResultsSchema.extend({
   format: z.enum(["json", "csv"]).default("json"),
 });
+export const analyzeAiSentimentSchema = aiProjectSchema.extend({
+  runId: z.string().uuid().optional(),
+  limit: z.number().int().min(1).max(100).default(30),
+});
 
 export type AiTrackerPatch = z.infer<typeof aiTrackerPatchSchema>;
 export type SaveAiTrackerInput = z.infer<typeof saveAiTrackerSchema>;
@@ -204,3 +208,4 @@ export type AiSourcesInput = z.infer<typeof aiSourcesSchema>;
 export type AiExportInput = z.infer<typeof aiExportSchema>;
 export type AiTrendInput = z.infer<typeof aiTrendSchema>;
 export type AiTrendBreakdownInput = z.infer<typeof aiTrendBreakdownSchema>;
+export type AnalyzeAiSentimentInput = z.infer<typeof analyzeAiSentimentSchema>;

@@ -99,6 +99,9 @@ function rowsFor(
       mentioned: m.mentioned,
       cited: m.cited,
       firstMention: m.firstMention,
+      sentiment: m.sentiment ?? null,
+      sentimentScore: m.sentimentScore ?? null,
+      sentimentSummary: m.sentimentSummary ?? null,
     })),
   }));
 }

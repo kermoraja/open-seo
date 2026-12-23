@@ -96,6 +96,7 @@ export async function getTrendObservations(runIds: string[]) {
     rows.push(
       ...(await db
         .select({
+          observationId: aiObservations.id,
           runId: aiObservations.runId,
           promptId: aiObservations.promptId,
           engine: aiObservations.engine,
@@ -110,6 +111,9 @@ export async function getTrendObservations(runIds: string[]) {
           brandDomain: aiMatches.domain,
           mentioned: aiMatches.mentioned,
           cited: aiMatches.cited,
+          firstMention: aiMatches.firstMention,
+          sentiment: aiMatches.sentiment,
+          sentimentScore: aiMatches.sentimentScore,
         })
         .from(aiObservations)
         .leftJoin(
@@ -121,6 +125,37 @@ export async function getTrendObservations(runIds: string[]) {
         )
         .where(
           inArray(aiObservations.runId, runIds.slice(offset, offset + 20)),
+        )),
+    );
+  }
+  return rows;
+}
+
+/** Non-branded answered brand matches for historical Share of Voice and mention ranks. */
+export async function getTrendBrandMatches(runIds: string[]) {
+  const rows = [];
+  for (let offset = 0; offset < runIds.length; offset += 20) {
+    rows.push(
+      ...(await db
+        .select({
+          runId: aiObservations.runId,
+          observationId: aiObservations.id,
+          domain: aiMatches.domain,
+          name: aiMatches.name,
+          own: aiMatches.own,
+          mentioned: aiMatches.mentioned,
+          cited: aiMatches.cited,
+          firstMention: aiMatches.firstMention,
+        })
+        .from(aiObservations)
+        .innerJoin(aiMatches, eq(aiMatches.observationId, aiObservations.id))
+        .where(
+          and(
+            inArray(aiObservations.runId, runIds.slice(offset, offset + 20)),
+            eq(aiObservations.branded, false),
+            eq(aiObservations.status, "completed"),
+            ne(aiObservations.answerMarkdown, ""),
+          ),
         )),
     );
   }
