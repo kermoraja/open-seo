@@ -41,11 +41,25 @@ export function stripJsonFence(raw: string): string {
   return trimmed;
 }
 
+export type AiVisibilityReasoningEffort = "none" | "low" | "medium" | "high";
+
+export interface ResolveAiVisibilityLlmOptions {
+  /**
+   * When true, prefer the primary OPENROUTER_* model over AI_SENTIMENT_* so
+   * strategic tasks (e.g. GEO recommendations) use the stronger model while
+   * high-volume tasks (e.g. sentiment) stay on the fast model.
+   */
+  preferPrimary?: boolean;
+}
+
 /**
- * Resolves any OpenAI-compatible chat completions endpoint. Prefers
+ * Resolves any OpenAI-compatible chat completions endpoint. By default prefers
  * AI_SENTIMENT_* env vars (e.g. Hetzner Inference) and falls back to OPENROUTER_*.
+ * When `preferPrimary` is true, prefers OPENROUTER_* first.
  */
-export async function resolveAiVisibilityLlmConfig(): Promise<AiVisibilityLlmConfig | null> {
+export async function resolveAiVisibilityLlmConfig(
+  options?: ResolveAiVisibilityLlmOptions,
+): Promise<AiVisibilityLlmConfig | null> {
   const [
     sentimentBaseUrl,
     sentimentApiKey,
@@ -61,6 +75,40 @@ export async function resolveAiVisibilityLlmConfig(): Promise<AiVisibilityLlmCon
     getOptionalEnvValue("OPENROUTER_API_KEY"),
     getOptionalEnvValue("OPENROUTER_MODEL"),
   ]);
+
+  if (options?.preferPrimary) {
+    const preferredModel = openrouterModel ?? sentimentModel;
+    if (openrouterBaseUrl && preferredModel) {
+      return {
+        baseUrl: openrouterBaseUrl,
+        apiKey: openrouterApiKey ?? sentimentApiKey ?? "",
+        model: preferredModel,
+      };
+    }
+    if (openrouterApiKey && openrouterModel) {
+      return {
+        baseUrl: DEFAULT_OPENROUTER_BASE_URL,
+        apiKey: openrouterApiKey,
+        model: openrouterModel,
+      };
+    }
+    if (sentimentBaseUrl && preferredModel) {
+      return {
+        baseUrl: sentimentBaseUrl,
+        apiKey: sentimentApiKey ?? openrouterApiKey ?? "",
+        model: preferredModel,
+      };
+    }
+    const fallbackApiKey = openrouterApiKey ?? sentimentApiKey;
+    if (fallbackApiKey) {
+      return {
+        baseUrl: openrouterBaseUrl ?? DEFAULT_OPENROUTER_BASE_URL,
+        apiKey: fallbackApiKey,
+        model: openrouterModel ?? sentimentModel ?? DEFAULT_LLM_MODEL,
+      };
+    }
+    return null;
+  }
 
   if (sentimentBaseUrl) {
     const model = sentimentModel ?? openrouterModel;
@@ -96,6 +144,7 @@ export async function callAiVisibilityLlm({
   maxTokens = 512,
   temperature = 0,
   timeoutMs = 30_000,
+  reasoningEffort,
 }: {
   config: AiVisibilityLlmConfig;
   system: string;
@@ -103,6 +152,7 @@ export async function callAiVisibilityLlm({
   maxTokens?: number;
   temperature?: number;
   timeoutMs?: number;
+  reasoningEffort?: AiVisibilityReasoningEffort;
 }): Promise<string> {
   const url = `${config.baseUrl.replace(/\/$/, "")}/chat/completions`;
   const headers: Record<string, string> = {
@@ -111,20 +161,29 @@ export async function callAiVisibilityLlm({
   if (config.apiKey) {
     headers.Authorization = `Bearer ${config.apiKey}`;
   }
-  const response = await fetch(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      model: config.model,
-      temperature,
-      max_tokens: maxTokens,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-    }),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  const send = (includeReasoningEffort: boolean) =>
+    fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model: config.model,
+        temperature,
+        max_tokens: maxTokens,
+        ...(includeReasoningEffort && reasoningEffort
+          ? { reasoning_effort: reasoningEffort }
+          : {}),
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+  let response = await send(Boolean(reasoningEffort));
+  if (reasoningEffort && response.status === 400) {
+    response = await send(false);
+  }
   if (!response.ok) {
     throw new Error(`AI visibility model returned HTTP ${response.status}`);
   }

@@ -79,6 +79,58 @@ describe("parseRecommendationsResponse", () => {
       },
     ]);
   });
+
+  it("coerces string evidence, clamps fields, and skips malformed siblings", () => {
+    const longTitle = "T".repeat(250);
+    const longDesc = "D".repeat(1600);
+    const longTopic = "K".repeat(140);
+    const longEvidence = "E".repeat(350);
+    const raw = JSON.stringify({
+      recommendations: [
+        {
+          category: "content",
+          title: longTitle,
+          description: longDesc,
+          targetTopic: longTopic,
+          targetUrl: "https://example.com/page",
+          evidence: longEvidence,
+        },
+        {
+          category: "outreach",
+          title: "",
+          description: "Missing title should be skipped",
+        },
+        {
+          category: "citation",
+          priority: "low",
+          title: "Valid sibling",
+          description: "Should survive malformed sibling.",
+          evidence: ["first", 123, "  ", "second"],
+        },
+      ],
+    });
+
+    expect(parseRecommendationsResponse(raw)).toEqual([
+      {
+        category: "content",
+        priority: "medium",
+        title: "T".repeat(200),
+        description: "D".repeat(1500),
+        targetTopic: "K".repeat(120),
+        targetUrl: "https://example.com/page",
+        evidence: ["E".repeat(300)],
+      },
+      {
+        category: "citation",
+        priority: "low",
+        title: "Valid sibling",
+        description: "Should survive malformed sibling.",
+        targetTopic: null,
+        targetUrl: null,
+        evidence: ["first", "second"],
+      },
+    ]);
+  });
 });
 
 const mockLlm = (title: string) =>
@@ -204,5 +256,103 @@ describe("generateAiRecommendations", () => {
         (a, b) => a.localeCompare(b),
       ),
     ).toEqual(["First action:done", "Second action:open"]);
+  });
+
+  it("prefers OPENROUTER_MODEL, sends reasoning_effort=low with max_tokens=6144, and retries on HTTP 400", async () => {
+    const values: Record<string, string | undefined> = {
+      AI_SENTIMENT_BASE_URL: "https://hetzner-llm.example/v1",
+      AI_SENTIMENT_API_KEY: "hz-key",
+      AI_SENTIMENT_MODEL: "zai-org/GLM-5.3-Flash",
+      OPENROUTER_BASE_URL: "https://primary-llm.example/v1",
+      OPENROUTER_API_KEY: "primary-key",
+      OPENROUTER_MODEL: "zai-org/GLM-5.3",
+    };
+    envMocks.getOptionalEnvValue.mockImplementation((k: string) =>
+      Promise.resolve(values[k]),
+    );
+
+    const config = configuration({
+      engines: ["chatgpt"],
+      prompts: [{ text: "Best clinic?" }],
+    });
+    await repo.saveConfiguration(config);
+    const runId = "00000000-0000-4000-8000-000000000031";
+    await repo.createRun(
+      {
+        id: runId,
+        trackerId: config.tracker.id,
+        projectId: "project",
+        trigger: "manual",
+        status: "completed",
+        locationCode: 2840,
+        languageCode: "en",
+        createdAt: "2026-10-01T12:00:00.000Z",
+        completedAt: "2026-10-01T12:01:00.000Z",
+      },
+      [
+        {
+          id: "obs-rec-primary",
+          runId,
+          promptId: config.prompts[0].id,
+          engine: "chatgpt",
+          branded: false,
+        },
+      ],
+    );
+    await repo.persistAnswer({
+      observationId: "obs-rec-primary",
+      values: { status: "completed", answerMarkdown: "Competitor wins." },
+      sources: [],
+      matches: [
+        {
+          id: "m-rec-primary",
+          observationId: "obs-rec-primary",
+          name: "OpenSEO",
+          domain: "openseo.so",
+          own: true,
+          mentioned: false,
+          cited: false,
+          firstMention: null,
+        },
+      ],
+    });
+
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response("unknown field reasoning_effort", { status: 400 }),
+      )
+      .mockResolvedValueOnce(mockLlm("Retried action"));
+
+    const result = await generateAiRecommendations({
+      projectId: "project",
+      runId,
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].title).toBe("Retried action");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "https://primary-llm.example/v1/chat/completions",
+    );
+    const firstBody: unknown = JSON.parse(
+      typeof fetchMock.mock.calls[0]?.[1]?.body === "string"
+        ? fetchMock.mock.calls[0][1].body
+        : "{}",
+    );
+    expect(firstBody).toMatchObject({
+      model: "zai-org/GLM-5.3",
+      max_tokens: 6144,
+      reasoning_effort: "low",
+    });
+    const retryBody: unknown = JSON.parse(
+      typeof fetchMock.mock.calls[1]?.[1]?.body === "string"
+        ? fetchMock.mock.calls[1][1].body
+        : "{}",
+    );
+    expect(retryBody).toMatchObject({
+      model: "zai-org/GLM-5.3",
+      max_tokens: 6144,
+    });
+    expect(retryBody).not.toHaveProperty("reasoning_effort");
   });
 });

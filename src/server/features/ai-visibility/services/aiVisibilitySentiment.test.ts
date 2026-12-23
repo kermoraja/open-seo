@@ -175,7 +175,11 @@ describe("analyzeRunSentiment", () => {
     expect(call[0]).toBe("https://hetzner-llm.example/v1/chat/completions");
     const rawBody = typeof call[1]?.body === "string" ? call[1].body : "{}";
     const reqBody: unknown = JSON.parse(rawBody);
-    expect(reqBody).toMatchObject({ model: "qwen2.5-14b-instruct" });
+    expect(reqBody).toMatchObject({
+      model: "qwen2.5-14b-instruct",
+      max_tokens: 1536,
+      reasoning_effort: "low",
+    });
     expect(reqBody).not.toHaveProperty("response_format");
 
     const evidence = await repo.getEvidence(["obs-1"]);

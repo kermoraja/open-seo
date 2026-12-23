@@ -27,7 +27,7 @@ import {
 import { loadAiPageResults, loadAiSources } from "./aiVisibilityResults";
 
 const MAX_RECOMMENDATIONS = 10;
-const REQUEST_TIMEOUT_MS = 45_000;
+const REQUEST_TIMEOUT_MS = 60_000;
 
 export interface ParsedRecommendationItem {
   category: AiRecommendationCategory;
@@ -39,20 +39,39 @@ export interface ParsedRecommendationItem {
   evidence: string[];
 }
 
+const evidenceSchema = z.union([
+  z.string().transform((value) => {
+    const trimmed = value.trim();
+    return trimmed ? [trimmed.slice(0, 300)] : [];
+  }),
+  z.array(z.unknown()).transform((entries) => {
+    const out: string[] = [];
+    for (const entry of entries) {
+      if (typeof entry !== "string") continue;
+      const trimmed = entry.trim();
+      if (!trimmed) continue;
+      out.push(trimmed.slice(0, 300));
+      if (out.length >= 5) break;
+    }
+    return out;
+  }),
+]);
+
 const rawRecommendationSchema = z.object({
   category: z.string().min(1),
-  priority: z.string().min(1),
-  title: z.string().trim().min(1).max(200),
-  description: z.string().trim().min(1).max(1500),
-  targetTopic: z.string().trim().max(120).nullish(),
-  targetUrl: z.string().trim().max(2000).nullish(),
-  evidence: z.array(z.string().trim().min(1).max(300)).max(6).optional(),
+  priority: z.string().optional(),
+  title: z
+    .string()
+    .transform((value) => value.trim().slice(0, 200))
+    .refine((value) => value.length > 0),
+  description: z
+    .string()
+    .transform((value) => value.trim().slice(0, 1500))
+    .refine((value) => value.length > 0),
+  targetTopic: z.unknown().optional(),
+  targetUrl: z.unknown().optional(),
+  evidence: evidenceSchema.optional(),
 });
-
-const rawWrapperSchema = z.union([
-  z.array(rawRecommendationSchema),
-  z.object({ recommendations: z.array(rawRecommendationSchema) }),
-]);
 
 function normalizeCategory(value: string): AiRecommendationCategory | null {
   const lower = value.trim().toLowerCase();
@@ -67,10 +86,25 @@ function normalizeCategory(value: string): AiRecommendationCategory | null {
   return null;
 }
 
-function normalizePriority(value: string): AiRecommendationPriority {
-  const lower = value.trim().toLowerCase();
+function normalizePriority(
+  value: string | undefined,
+): AiRecommendationPriority {
+  const lower = value?.trim().toLowerCase();
   if (lower === "high" || lower === "medium" || lower === "low") return lower;
   return "medium";
+}
+
+function extractRecommendationItems(parsedJson: unknown): unknown[] {
+  if (Array.isArray(parsedJson)) return parsedJson;
+  if (
+    parsedJson &&
+    typeof parsedJson === "object" &&
+    "recommendations" in parsedJson &&
+    Array.isArray(parsedJson.recommendations)
+  ) {
+    return parsedJson.recommendations;
+  }
+  return [];
 }
 
 export function parseRecommendationsResponse(
@@ -82,26 +116,30 @@ export function parseRecommendationsResponse(
   } catch {
     return [];
   }
-  const validated = rawWrapperSchema.safeParse(parsedJson);
-  if (!validated.success) return [];
-  const items = Array.isArray(validated.data)
-    ? validated.data
-    : validated.data.recommendations;
+  const items = extractRecommendationItems(parsedJson);
 
   const out: ParsedRecommendationItem[] = [];
-  for (const item of items) {
+  for (const rawItem of items) {
     if (out.length >= MAX_RECOMMENDATIONS) break;
+    const validated = rawRecommendationSchema.safeParse(rawItem);
+    if (!validated.success) continue;
+    const item = validated.data;
     const category = normalizeCategory(item.category);
     if (!category) continue;
-    const targetUrl = item.targetUrl ? safeHttpUrl(item.targetUrl) : null;
+    const targetTopic =
+      typeof item.targetTopic === "string"
+        ? item.targetTopic.trim().slice(0, 120) || null
+        : null;
+    const targetUrl =
+      typeof item.targetUrl === "string" ? safeHttpUrl(item.targetUrl) : null;
     out.push({
       category,
       priority: normalizePriority(item.priority),
       title: item.title,
       description: item.description,
-      targetTopic: item.targetTopic?.trim() || null,
+      targetTopic,
       targetUrl,
-      evidence: (item.evidence ?? []).slice(0, 5),
+      evidence: item.evidence ?? [],
     });
   }
   return out;
@@ -112,7 +150,7 @@ export async function listAiRecommendations(
 ): Promise<AiRecommendationsResult> {
   const [items, config, recentRuns] = await Promise.all([
     listRecommendations(input),
-    resolveAiVisibilityLlmConfig(),
+    resolveAiVisibilityLlmConfig({ preferPrimary: true }),
     repo.listRuns(input.projectId, 1),
   ]);
   return {
@@ -125,7 +163,7 @@ export async function listAiRecommendations(
 export async function generateAiRecommendations(
   input: GenerateAiRecommendationsInput,
 ): Promise<AiRecommendationsResult> {
-  const config = await resolveAiVisibilityLlmConfig();
+  const config = await resolveAiVisibilityLlmConfig({ preferPrimary: true });
   if (!config) {
     throw new AiVisibilityError(
       "LLM_NOT_CONFIGURED",
@@ -249,13 +287,18 @@ export async function generateAiRecommendations(
       "Generate 5 to 10 specific, concrete actions tied directly to the provided data. Cite real domains, URLs, topics, and metrics in evidence (array of short strings). Never invent URLs.",
     ].join(" "),
     user: JSON.stringify(brief),
-    maxTokens: 2048,
+    maxTokens: 6144,
+    reasoningEffort: "low",
     temperature: 0.2,
     timeoutMs: REQUEST_TIMEOUT_MS,
   });
 
   const parsed = parseRecommendationsResponse(content);
   if (!parsed.length) {
+    console.warn("[ai-visibility] recommendations parse failed", {
+      model: config.model,
+      contentLength: content.length,
+    });
     throw new AiVisibilityError(
       "RECOMMENDATIONS_INVALID",
       "The model did not return valid recommendations. Please try again.",

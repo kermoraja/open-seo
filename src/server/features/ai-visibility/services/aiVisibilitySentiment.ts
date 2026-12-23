@@ -138,7 +138,8 @@ async function classifyObservationSentiment(
     system:
       'You analyze how an AI answer portrays each listed brand. Reply ONLY with a JSON object of the form {"results":[{"domain":"example.com","sentiment":"positive|neutral|negative","score":-100..100,"summary":"one short sentence"}]}. Base your judgment only on the answer text. Do not invent domains.',
     user: `Brands to evaluate:\n${brandList}\n\nAI answer text:\n${answerText.slice(0, MAX_ANSWER_CHARS)}`,
-    maxTokens: 512,
+    maxTokens: 1536,
+    reasoningEffort: "low",
     temperature: 0,
     timeoutMs: REQUEST_TIMEOUT_MS,
   });
