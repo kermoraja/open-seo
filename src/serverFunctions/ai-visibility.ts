@@ -27,6 +27,13 @@ import {
   startAiResearchSetupSchema,
   analyzeAiSentimentSchema,
 } from "@/types/schemas/ai-visibility";
+import {
+  enrichAiSourceSchema,
+  updateAiSourceOutreachSchema,
+  listAiRecommendationsSchema,
+  generateAiRecommendationsSchema,
+  updateAiRecommendationStatusSchema,
+} from "@/types/schemas/ai-visibility-outreach";
 
 export const generateAiVisibilityPrompts = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
@@ -207,6 +214,62 @@ export const analyzeAiVisibilitySentiment = createServerFn({ method: "POST" })
   .validator(analyzeAiSentimentSchema)
   .handler(({ data, context }) =>
     AiVisibilityService.analyzeSentiment({
+      ...data,
+      projectId: context.projectId,
+    }),
+  );
+
+export const enrichAiVisibilitySource = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(enrichAiSourceSchema)
+  .handler(({ data, context }) =>
+    AiVisibilityService.enrichSource(
+      { ...data, projectId: context.projectId },
+      context,
+    ),
+  );
+
+export const updateAiVisibilitySourceOutreach = createServerFn({
+  method: "POST",
+})
+  .middleware(requireProjectContext)
+  .validator(updateAiSourceOutreachSchema)
+  .handler(({ data, context }) =>
+    AiVisibilityService.updateSourceOutreach({
+      ...data,
+      projectId: context.projectId,
+    }),
+  );
+
+export const getAiVisibilityRecommendations = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(listAiRecommendationsSchema)
+  .handler(({ data, context }) =>
+    AiVisibilityService.listRecommendations({
+      ...data,
+      projectId: context.projectId,
+    }),
+  );
+
+export const generateAiVisibilityRecommendations = createServerFn({
+  method: "POST",
+})
+  .middleware(requireProjectContext)
+  .validator(generateAiRecommendationsSchema)
+  .handler(({ data, context }) =>
+    AiVisibilityService.generateRecommendations({
+      ...data,
+      projectId: context.projectId,
+    }),
+  );
+
+export const updateAiVisibilityRecommendationStatus = createServerFn({
+  method: "POST",
+})
+  .middleware(requireProjectContext)
+  .validator(updateAiRecommendationStatusSchema)
+  .handler(({ data, context }) =>
+    AiVisibilityService.updateRecommendationStatus({
       ...data,
       projectId: context.projectId,
     }),

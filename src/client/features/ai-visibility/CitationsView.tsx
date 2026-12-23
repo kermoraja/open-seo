@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { LinkIcon } from "@phosphor-icons/react";
-import { cssVars, Pager, Panel, Seg } from "@/client/components/optic";
+import { cssVars, Pager, Panel, Seg, Switch } from "@/client/components/optic";
 import { getAiVisibilitySources } from "@/serverFunctions/ai-visibility";
 import {
   AI_ENGINE_LABELS,
@@ -33,15 +33,18 @@ export function CitationsView({
 }) {
   const [groupBy, setGroupBy] = useState<"url" | "domain">("url");
   const [ownership, setOwnership] = useState<Ownership>("all");
+  const [competitorGap, setCompetitorGap] = useState(false);
   const [selected, setSelected] = useState<AiEngine[] | null>(null);
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState<string | null>(null);
   const engines = selected ?? state.engines;
-  // Narrow panels drop the per-model counts, then the owner and prompts.
+  // Narrow panels drop the per-model counts, then authority, outreach, owner and prompts.
   const boxRef = useRef<HTMLDivElement>(null);
   const width = useWidth(boxRef);
   const columns = {
-    models: width >= 880 ? state.engines : [],
+    models: width >= 1040 ? state.engines : [],
+    authority: width >= 780,
+    outreach: width >= 680,
     owner: width >= 600,
     prompts: width >= 500,
   };
@@ -53,6 +56,7 @@ export function CitationsView({
       runId,
       groupBy,
       ownership,
+      competitorGap,
       engines,
       cursor,
     ],
@@ -64,6 +68,7 @@ export function CitationsView({
           groupBy,
           branded: "all",
           ownership,
+          competitorGap,
           engines,
           cursor,
         },
@@ -82,6 +87,8 @@ export function CitationsView({
     "28px",
     "minmax(0, 1fr)",
     columns.owner ? "112px" : null,
+    columns.authority ? "64px" : null,
+    columns.outreach ? "104px" : null,
     "80px",
     columns.prompts ? "76px" : null,
     ...columns.models.map(() => "48px"),
@@ -137,7 +144,7 @@ export function CitationsView({
         <p>
           {collecting
             ? "Cited pages appear here as answers arrive."
-            : "Try another owner or more AI models."}
+            : "Try turning off Competitor gap, another owner, or more AI models."}
         </p>
       </div>
     );
@@ -156,6 +163,12 @@ export function CitationsView({
           </span>
           <Th>{groupBy === "domain" ? "Site" : "Cited page"}</Th>
           {columns.owner ? <Th>Owner</Th> : null}
+          {columns.authority ? (
+            <Th end help="DataForSEO domain rank (0–100)">
+              DR
+            </Th>
+          ) : null}
+          {columns.outreach ? <Th>Outreach</Th> : null}
           <Th end>Answers</Th>
           {columns.prompts ? <Th end>Prompts</Th> : null}
           {columns.models.map((engine) => (
@@ -180,6 +193,8 @@ export function CitationsView({
               )}
               engines={columns.models}
               owner={columns.owner}
+              authority={columns.authority}
+              outreach={columns.outreach}
               promptCount={columns.prompts}
               selectedEngines={engines}
               expanded={expanded === row.key}
@@ -229,6 +244,20 @@ export function CitationsView({
               { value: "other", label: "Third party" },
             ]}
           />
+          <label
+            className="av-gap-toggle"
+            title="Show only sources cited in answers where a competitor appears and your brand is absent"
+          >
+            <Switch
+              checked={competitorGap}
+              onCheckedChange={(checked) => {
+                setCompetitorGap(checked);
+                reset();
+              }}
+              aria-label="Competitor gap"
+            />
+            <span>Competitor gap</span>
+          </label>
           {state.engines.length > 1 ? (
             <EngineFilter
               label="Filter AI models"

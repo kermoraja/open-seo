@@ -6,6 +6,7 @@ export const PROMPT_TRACKING_TABS = [
   { value: "topics", label: "Topics" },
   { value: "competitors", label: "Competitors" },
   { value: "citations", label: "Citations" },
+  { value: "recommendations", label: "Recommendations" },
 ] as const;
 export type PromptTrackingTab = (typeof PROMPT_TRACKING_TABS)[number]["value"];
 

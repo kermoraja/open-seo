@@ -12,6 +12,12 @@ import {
 import { exportAiData } from "./aiVisibilityExport";
 import { loadAiTrend, loadAiTrendBreakdown } from "./aiVisibilityTrend";
 import { analyzeRunSentiment } from "./aiVisibilitySentiment";
+import { enrichAiSource, updateAiSourceOutreach } from "./aiSourceEnrichment";
+import {
+  generateAiRecommendations,
+  listAiRecommendations,
+  updateAiRecommendationStatus,
+} from "./aiVisibilityRecommendations";
 import {
   listAiResearchKeywords,
   researchAiPrompts,
@@ -54,4 +60,9 @@ export const AiVisibilityService = {
   getAnswer: loadAiAnswer,
   exportData: exportAiData,
   analyzeSentiment: analyzeRunSentiment,
+  enrichSource: enrichAiSource,
+  updateSourceOutreach: updateAiSourceOutreach,
+  listRecommendations: listAiRecommendations,
+  generateRecommendations: generateAiRecommendations,
+  updateRecommendationStatus: updateAiRecommendationStatus,
 };

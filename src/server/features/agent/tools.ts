@@ -25,6 +25,8 @@ const projectWrites = new Set([
   "delete_report",
   "delete_report_template",
   "delete_site_audit",
+  "enrich_ai_visibility_source",
+  "generate_ai_visibility_recommendations",
   "pin_rank_tracking_keywords",
   "remove_rank_tracking_keywords",
   "remove_saved_keywords",
@@ -43,6 +45,8 @@ const projectWrites = new Set([
   "set_search_console_site",
   "submit_indexnow_urls",
   "update_ai_research_keywords",
+  "update_ai_visibility_recommendation_status",
+  "update_ai_visibility_source_outreach",
   "update_project_context",
 ]);
 

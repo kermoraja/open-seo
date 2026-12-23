@@ -8,6 +8,8 @@ import {
   type AiPrompt,
   type AiSourceRow,
 } from "@/shared/ai-visibility";
+import { AI_OUTREACH_STATUS_LABELS } from "@/shared/ai-visibility-outreach";
+import { SourceContactCard } from "./SourceContactCard";
 
 const OWNER_LABEL: Record<AiSourceRow["ownership"], string> = {
   own: "Yours",
@@ -42,6 +44,8 @@ export function SourceRow({
   prompts,
   engines,
   owner,
+  authority,
+  outreach,
   promptCount,
   selectedEngines,
   expanded,
@@ -52,6 +56,8 @@ export function SourceRow({
   prompts: AiPrompt[];
   engines: AiEngine[];
   owner: boolean;
+  authority: boolean;
+  outreach: boolean;
   promptCount: boolean;
   selectedEngines: AiEngine[];
   expanded: boolean;
@@ -62,6 +68,9 @@ export function SourceRow({
   const path = row.url
     ? row.url.replace(/^https?:\/\/(www\.)?/, "")
     : row.domain;
+  const enrichment = row.enrichment ?? null;
+  const outreachStatus = enrichment?.outreachStatus ?? "none";
+
   return (
     <>
       <div
@@ -112,6 +121,37 @@ export function SourceRow({
             </span>
           </span>
         ) : null}
+        {authority ? (
+          <span
+            className="o-cell o-num"
+            role="cell"
+            title={
+              enrichment?.referringDomains != null
+                ? `${enrichment.referringDomains.toLocaleString()} referring domains`
+                : undefined
+            }
+          >
+            {enrichment?.domainRank != null ? (
+              enrichment.domainRank
+            ) : (
+              <span className="o-nil">–</span>
+            )}
+          </span>
+        ) : null}
+        {outreach ? (
+          <span className="o-cell" role="cell">
+            {outreachStatus !== "none" ? (
+              <span
+                className="av-pill av-outreach-pill"
+                data-status={outreachStatus}
+              >
+                {AI_OUTREACH_STATUS_LABELS[outreachStatus]}
+              </span>
+            ) : (
+              <span className="o-nil">–</span>
+            )}
+          </span>
+        ) : null}
         <span className="o-cell o-num" role="cell">
           {row.answerCount}
         </span>
@@ -140,6 +180,9 @@ export function SourceRow({
       {expanded ? (
         <div className="av-cited-in" role="row">
           <span role="cell">
+            {row.ownership !== "own" ? (
+              <SourceContactCard projectId={projectId} row={row} />
+            ) : null}
             <span className="av-cited-h">
               Cited in answers to {prompts.length}{" "}
               {prompts.length === 1 ? "prompt" : "prompts"}

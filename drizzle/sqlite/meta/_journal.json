@@ -652,6 +652,13 @@
       "when": 1798029041149,
       "tag": "0092_hesitant_kid_colt",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "6",
+      "when": 1798031207850,
+      "tag": "0093_supreme_obadiah_stane",
+      "breakpoints": true
     }
   ]
 }

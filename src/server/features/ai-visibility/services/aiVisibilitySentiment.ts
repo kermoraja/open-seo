@@ -1,9 +1,6 @@
 import { z } from "zod";
 import { getOpenRouterProvider } from "@/server/lib/openrouter";
-import {
-  getOptionalEnvValue,
-  isEveryAppServerAuthMode,
-} from "@/server/lib/runtime-env";
+import { isEveryAppServerAuthMode } from "@/server/lib/runtime-env";
 import type {
   AiSentiment,
   AiSentimentBackfillResult,
@@ -17,19 +14,17 @@ import {
   updateMatchSentiments,
 } from "../repositories/aiVisibilitySentimentRepository";
 import { AiVisibilityError } from "./aiVisibilityErrors";
+import {
+  callAiVisibilityLlm,
+  resolveAiVisibilityLlmConfig,
+  stripJsonFence,
+  type AiVisibilityLlmConfig,
+} from "./aiVisibilityLlm";
 
-const DEFAULT_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
-const DEFAULT_SENTIMENT_MODEL = "google/gemini-2.5-flash-lite";
 const MAX_ANSWER_CHARS = 6_000;
 const CONCURRENCY = 4;
 const REQUEST_TIMEOUT_MS = 30_000;
 const WORKFLOW_SENTIMENT_LIMIT = 40;
-
-export interface SentimentConfig {
-  baseUrl: string;
-  apiKey: string;
-  model: string;
-}
 
 export interface ParsedSentimentItem {
   domain: string;
@@ -62,20 +57,6 @@ const rawWrapperSchema = z.union([
   z.object({ brands: z.array(rawItemSchema) }),
 ]);
 
-const chatCompletionSchema = z.object({
-  choices: z
-    .array(
-      z.object({
-        message: z
-          .object({
-            content: z.string().nullish(),
-          })
-          .optional(),
-      }),
-    )
-    .optional(),
-});
-
 function normalizeSentimentLabel(value: string): AiSentiment | null {
   const lower = value.trim().toLowerCase();
   if (lower === "positive" || lower === "neutral" || lower === "negative") {
@@ -88,23 +69,6 @@ function defaultScoreFor(sentiment: AiSentiment) {
   if (sentiment === "positive") return 60;
   if (sentiment === "negative") return -60;
   return 0;
-}
-
-function stripJsonFence(raw: string) {
-  const trimmed = raw.trim();
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
-  if (fenced?.[1]) return fenced[1].trim();
-  const objectStart = trimmed.indexOf("{");
-  const arrayStart = trimmed.indexOf("[");
-  if (arrayStart >= 0 && (objectStart < 0 || arrayStart < objectStart)) {
-    const end = trimmed.lastIndexOf("]");
-    if (end > arrayStart) return trimmed.slice(arrayStart, end + 1);
-  }
-  if (objectStart >= 0) {
-    const end = trimmed.lastIndexOf("}");
-    if (end > objectStart) return trimmed.slice(objectStart, end + 1);
-  }
-  return trimmed;
 }
 
 /**
@@ -151,105 +115,33 @@ export function parseSentimentResponse(
   return out;
 }
 
-async function resolveSentimentConfig(): Promise<SentimentConfig | null> {
-  const [
-    sentimentBaseUrl,
-    sentimentApiKey,
-    sentimentModel,
-    openrouterBaseUrl,
-    openrouterApiKey,
-    openrouterModel,
-  ] = await Promise.all([
-    getOptionalEnvValue("AI_SENTIMENT_BASE_URL"),
-    getOptionalEnvValue("AI_SENTIMENT_API_KEY"),
-    getOptionalEnvValue("AI_SENTIMENT_MODEL"),
-    getOptionalEnvValue("OPENROUTER_BASE_URL"),
-    getOptionalEnvValue("OPENROUTER_API_KEY"),
-    getOptionalEnvValue("OPENROUTER_MODEL"),
-  ]);
-
-  if (sentimentBaseUrl) {
-    const model = sentimentModel ?? openrouterModel;
-    if (!model) return null;
-    return {
-      baseUrl: sentimentBaseUrl,
-      apiKey: sentimentApiKey ?? openrouterApiKey ?? "",
-      model,
-    };
-  }
-
-  const apiKey = sentimentApiKey ?? openrouterApiKey;
-  if (apiKey) {
-    return {
-      baseUrl: openrouterBaseUrl ?? DEFAULT_OPENROUTER_BASE_URL,
-      apiKey,
-      model: sentimentModel ?? openrouterModel ?? DEFAULT_SENTIMENT_MODEL,
-    };
-  }
-
-  return null;
-}
-
 export async function isSentimentConfigured(): Promise<boolean> {
-  if (await resolveSentimentConfig()) return true;
+  if (await resolveAiVisibilityLlmConfig()) return true;
   if (await isEveryAppServerAuthMode()) {
     return Boolean(await getOpenRouterProvider());
   }
   return false;
 }
 
-function buildMessages(
-  answerText: string,
-  brands: { name: string; domain: string }[],
-) {
-  const brandList = brands
-    .map((b) => `- ${b.name} (domain: ${normalizeDomain(b.domain)})`)
-    .join("\n");
-  return [
-    {
-      role: "system",
-      content:
-        'You analyze how an AI answer portrays each listed brand. Reply ONLY with a JSON object of the form {"results":[{"domain":"example.com","sentiment":"positive|neutral|negative","score":-100..100,"summary":"one short sentence"}]}. Base your judgment only on the answer text. Do not invent domains.',
-    },
-    {
-      role: "user",
-      content: `Brands to evaluate:\n${brandList}\n\nAI answer text:\n${answerText.slice(0, MAX_ANSWER_CHARS)}`,
-    },
-  ];
-}
-
 async function classifyObservationSentiment(
-  config: SentimentConfig,
+  config: AiVisibilityLlmConfig,
   answerMarkdown: string,
   brands: { name: string; domain: string }[],
 ): Promise<ParsedSentimentItem[]> {
   const answerText = markdownToText(answerMarkdown);
   if (!answerText.trim()) return [];
-  const url = `${config.baseUrl.replace(/\/$/, "")}/chat/completions`;
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  if (config.apiKey) {
-    headers.Authorization = `Bearer ${config.apiKey}`;
-  }
-  const response = await fetch(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      model: config.model,
-      temperature: 0,
-      max_tokens: 512,
-      messages: buildMessages(answerText, brands),
-    }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  const brandList = brands
+    .map((b) => `- ${b.name} (domain: ${normalizeDomain(b.domain)})`)
+    .join("\n");
+  const content = await callAiVisibilityLlm({
+    config,
+    system:
+      'You analyze how an AI answer portrays each listed brand. Reply ONLY with a JSON object of the form {"results":[{"domain":"example.com","sentiment":"positive|neutral|negative","score":-100..100,"summary":"one short sentence"}]}. Base your judgment only on the answer text. Do not invent domains.',
+    user: `Brands to evaluate:\n${brandList}\n\nAI answer text:\n${answerText.slice(0, MAX_ANSWER_CHARS)}`,
+    maxTokens: 512,
+    temperature: 0,
+    timeoutMs: REQUEST_TIMEOUT_MS,
   });
-  if (!response.ok) {
-    throw new Error(`Sentiment model returned HTTP ${response.status}`);
-  }
-  const body = chatCompletionSchema.safeParse(await response.json());
-  const content = body.success
-    ? (body.data.choices?.[0]?.message?.content ?? "")
-    : "";
   return parseSentimentResponse(
     content,
     brands.map((b) => b.domain),
@@ -257,7 +149,7 @@ async function classifyObservationSentiment(
 }
 
 async function processRunSentiment(
-  config: SentimentConfig,
+  config: AiVisibilityLlmConfig,
   runId: string,
   limit: number,
 ): Promise<AiSentimentBackfillResult> {
@@ -310,7 +202,7 @@ async function processRunSentiment(
 export async function analyzeRunSentiment(
   input: AnalyzeAiSentimentInput,
 ): Promise<AiSentimentBackfillResult> {
-  const config = await resolveSentimentConfig();
+  const config = await resolveAiVisibilityLlmConfig();
   if (!config) {
     throw new AiVisibilityError(
       "SENTIMENT_NOT_CONFIGURED",
@@ -337,7 +229,7 @@ export async function analyzeRunSentimentBestEffort(
   runId: string,
   limit = WORKFLOW_SENTIMENT_LIMIT,
 ) {
-  const config = await resolveSentimentConfig();
+  const config = await resolveAiVisibilityLlmConfig();
   if (!config) return;
   try {
     await processRunSentiment(config, runId, limit);
