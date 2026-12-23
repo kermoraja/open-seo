@@ -7,6 +7,7 @@ import {
 import { resolveLatestLlmModelName } from "@/server/lib/dataforseo/llm-models";
 import type { AiEngine, AiModelApiEngine } from "@/shared/ai-visibility";
 import { getIsoCountryCode } from "@/shared/keyword-locations";
+import { supportsWebSearchCountry } from "@/shared/prompt-search-countries";
 import { parseDataforseoAnswer, parseLlmResponseAnswer } from "./aiEvidence";
 import type { AiSearchProvider, Answer } from "./search";
 
@@ -82,7 +83,10 @@ export async function modelSearch(
 ) {
   const client = createDataforseoClient(customer);
   const modelName = await resolveLatestLlmModelName(modelSlug);
-  const webSearchCountryCode = getIsoCountryCode(locationCode).toUpperCase();
+  const country = getIsoCountryCode(locationCode).toUpperCase();
+  const webSearchCountryCode = supportsWebSearchCountry(modelSlug, country)
+    ? country
+    : undefined;
   return async (
     userPrompt: string,
     retryConcurrency: () => boolean,
@@ -93,7 +97,7 @@ export async function modelSearch(
       userPrompt,
       retryConcurrency,
       webSearch: true,
-      webSearchCountryCode,
+      ...(webSearchCountryCode ? { webSearchCountryCode } : {}),
       // Leave room for hidden reasoning as well as the visible answer.
       maxOutputTokens: 4096,
     });

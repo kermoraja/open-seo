@@ -43,6 +43,12 @@ describe("AI tracker market", () => {
       ),
     ).toThrow(/ChatGPT cannot collect answers in Palestine/);
   });
+  it("allows Claude in Estonia even though Claude lacks EE geolocation", () => {
+    const estonia = { locationCode: 2233, languageCode: "et" };
+    expect(
+      project({ engines: ["claude"], ...estonia }).rows.tracker,
+    ).toMatchObject({ claude: true, ...estonia });
+  });
   it("starts in the US when the project market is not collectable and none was chosen", () => {
     const palestine = { locationCode: 2275, languageCode: "ar" };
     expect(project({}, null, palestine).rows.tracker).toMatchObject(US);

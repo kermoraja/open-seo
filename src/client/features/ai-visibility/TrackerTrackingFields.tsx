@@ -9,10 +9,13 @@ import { ProjectMarketFields } from "@/client/features/projects/ProjectMarketFie
 import {
   AI_UNSUPPORTED_LOCATIONS,
   aiCountryLabel,
+  aiEngineUsesModelApi,
   type AiCapability,
   type AiEngine,
   type AiTrackerState,
 } from "@/shared/ai-visibility";
+import { getIsoCountryCode } from "@/shared/keyword-locations";
+import { supportsWebSearchCountry } from "@/shared/prompt-search-countries";
 
 export type TrackerDraft = {
   locationCode: number;
@@ -61,8 +64,18 @@ export function TrackerTrackingFields({
           const unavailable = AI_UNSUPPORTED_LOCATIONS[
             capability.engine
           ].includes(value.locationCode);
+          const ungeolocated =
+            !unavailable &&
+            aiEngineUsesModelApi(capability.engine) &&
+            !supportsWebSearchCountry(
+              capability.engine,
+              getIsoCountryCode(value.locationCode).toUpperCase(),
+            );
           return (
-            <Tooltip key={capability.engine} disabled={!unavailable}>
+            <Tooltip
+              key={capability.engine}
+              disabled={!unavailable && !ungeolocated}
+            >
               <TooltipTrigger render={<label className="av-engine-opt" />}>
                 <span className="o-cbx">
                   <input
@@ -91,9 +104,14 @@ export function TrackerTrackingFields({
                 {unavailable && (
                   <WarningIcon className="ml-auto size-4 text-(--o-ink-3)" />
                 )}
+                {ungeolocated && (
+                  <InfoIcon className="ml-auto size-4 text-(--o-ink-3)" />
+                )}
               </TooltipTrigger>
               <TooltipContent>
-                {capability.label} can't collect answers in {country}.
+                {unavailable
+                  ? `${capability.label} can't collect answers in ${country}.`
+                  : `${capability.label} collects in ${country} without a country filter; web search follows your prompt language.`}
               </TooltipContent>
             </Tooltip>
           );

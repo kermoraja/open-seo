@@ -1,9 +1,7 @@
 import {
-  getIsoCountryCode,
   LOCATION_OPTIONS,
   SERP_LANGUAGE_OPTIONS,
 } from "@/shared/keyword-locations";
-import { supportsWebSearchCountry } from "@/shared/prompt-search-countries";
 
 export type AiEngine =
   | "chatgpt"
@@ -403,20 +401,12 @@ export const AI_UNSUPPORTED_LOCATIONS: Record<AiEngine, readonly number[]> = {
   // AI Mode has no locations endpoint of its own. Every country and language
   // in the shared market list had returned an answer by 2026-11-13.
   google_ai_mode: [],
-  claude: liveUnsupportedLocations("claude"),
-  perplexity: liveUnsupportedLocations("perplexity"),
+  // DataForSEO's Claude LLM Responses API only accepts web_search_country_iso_code
+  // for 36 countries. Outside that list, modelSearch omits the country hint so
+  // Claude's web search runs guided by the prompt language.
+  claude: [],
+  perplexity: [],
 };
-
-/** Countries a live engine's web search does not accept. */
-function liveUnsupportedLocations(engine: AiModelApiEngine): number[] {
-  return LOCATION_OPTIONS.filter(
-    (option) =>
-      !supportsWebSearchCountry(
-        engine,
-        getIsoCountryCode(option.code).toUpperCase(),
-      ),
-  ).map((option) => option.code);
-}
 
 /** "In progress" while a collection is unfinished. */
 export function aiObservationStatusLabel(status: AiObservationStatus): string {
