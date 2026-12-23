@@ -168,6 +168,12 @@ async function handleAppRequest(
     );
   }
 
+  if (pathname === "/api/v1/ai-bots/ingest") {
+    return import("@/server/features/ai-visibility/services/aiBotIngest").then(
+      ({ handleAiBotIngestRequest }) => handleAiBotIngestRequest(publicRequest),
+    );
+  }
+
   if (isHostedAuthMode(authMode) && pathname === AUTUMN_WEBHOOK_PATH) {
     return handleAutumnWebhookRequest(publicRequest);
   }

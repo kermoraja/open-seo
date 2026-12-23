@@ -25,10 +25,12 @@ import type { AiTrackerPatch } from "@/types/schemas/ai-visibility";
 import type { ProjectMarket } from "@/client/features/projects/types";
 import { DEFAULT_LOCATION_CODE } from "@/shared/keyword-locations";
 import { AnalyzeSentimentButton } from "./AnalyzeSentimentButton";
+import { BotAnalyticsView } from "./BotAnalyticsView";
 import { CompetitorsView } from "./CompetitorsView";
 import { CitationsView } from "./CitationsView";
 import { PromptsView } from "./PromptsView";
 import { RecommendationsView } from "./RecommendationsView";
+import { resolveTrackingRuns, RunPicker } from "./RunPicker";
 import { TopicsView } from "./TopicsView";
 import { ViewSwitch, type PromptTrackingTab } from "./PromptTrackingTabs";
 import { PromptTrackingDialogs } from "./PromptTrackingDialogs";
@@ -113,17 +115,17 @@ function PromptTrackingContent({
   const queryClient = useQueryClient();
   const [editorMode, setEditorMode] = useState<TrackerEditorMode | null>(null);
   const [managingTracking, setManagingTracking] = useState(false);
-  const [selectedRun, setSelectedRun] = useState<AiRun | null>(null);
+  const [startedRun, setStartedRun] = useState<AiRun | null>(null);
+  const [pickedRunId, setPickedRunId] = useState<string | null>(null);
   const [costMode, setCostMode] = useState<"check" | "schedule" | null>(null);
   const [editingPrompt, setEditingPrompt] = useState<AiPrompt | null>(null);
   const [change, setChange] = useState<AiTrackerPatch | null>(null);
-  // A run started here shows at once, before the tracker refetch lists it.
-  // Once listed, the newest run wins, so a later scheduled run takes over.
-  const currentRun =
-    (selectedRun && !state.recentRuns.some((run) => run.id === selectedRun.id)
-      ? selectedRun
-      : state.recentRuns[0]) ?? null;
-  const progress = useAiRunProgress(projectId, currentRun);
+  const { availableRuns, currentRun, activeRun } = resolveTrackingRuns(
+    state.recentRuns,
+    startedRun,
+    pickedRunId,
+  );
+  const progress = useAiRunProgress(projectId, activeRun ?? currentRun);
   const results = useQuery(aiRunResultsQueryOptions(projectId, currentRun?.id));
   const trendQuery = useQuery(
     aiTrendQueryOptions(projectId, DEFAULT_AI_TREND_DAYS),
@@ -133,6 +135,10 @@ function PromptTrackingContent({
   const activePrompts = state.prompts.filter(
     (prompt) => !prompt.archived && !prompt.paused,
   );
+  const selectStartedRun = (run: AiRun | null) => {
+    setStartedRun(run);
+    setPickedRunId(null);
+  };
   const saved = (next: AiTrackerState, run?: AiRun, closeEditor = true) => {
     queryClient.setQueryData([...aiVisibilityKey(projectId), "tracker"], next);
     void queryClient.invalidateQueries({
@@ -141,7 +147,7 @@ function PromptTrackingContent({
     if (closeEditor) setEditorMode(null);
     setEditingPrompt(null);
     setChange(null);
-    if (run) setSelectedRun(run);
+    if (run) selectStartedRun(run);
     toast.success(run ? "Run started" : "Prompt tracking saved");
   };
   const pauseSchedule = useMutation({
@@ -164,6 +170,7 @@ function PromptTrackingContent({
   });
   const liveRun = progress.run;
   const busy = isRunPending(liveRun);
+  const collectingSelected = isRunPending(currentRun);
   // Price Run now on load and again when the active prompts or engines
   // change, so the dialog opens on the current price.
   const engines = state.engines.join();
@@ -203,6 +210,46 @@ function PromptTrackingContent({
     />
   );
 
+  const viewProps = {
+    projectId,
+    state,
+    runId: currentRun?.id,
+    collecting: collectingSelected,
+    views,
+  };
+  const hasRuns = availableRuns.length > 0 && currentRun;
+  const headActions = state.configured ? (
+    <>
+      {hasRuns ? (
+        <RunPicker
+          runs={availableRuns}
+          selectedRunId={currentRun.id}
+          onSelect={setPickedRunId}
+        />
+      ) : null}
+      <AnalyzeSentimentButton
+        projectId={projectId}
+        run={currentRun}
+        rows={results.data}
+        busy={collectingSelected}
+        configured={state.sentimentConfigured}
+      />
+      <button
+        type="button"
+        className="o-btn o-btn-quiet"
+        onClick={() => setEditorMode(TrackerEditorMode.Settings)}
+      >
+        <SlidersHorizontalIcon aria-hidden />
+        Tracking settings
+      </button>
+      <RunNowAction
+        run={liveRun}
+        disabled={!state.providerConfigured || activePrompts.length === 0}
+        onRun={() => setCostMode("check")}
+      />
+    </>
+  ) : null;
+
   return (
     <>
       <PageFrame
@@ -216,34 +263,7 @@ function PromptTrackingContent({
                 DESCRIPTION
               )
             }
-            actions={
-              state.configured ? (
-                <>
-                  <AnalyzeSentimentButton
-                    projectId={projectId}
-                    run={currentRun}
-                    rows={results.data}
-                    busy={busy}
-                    configured={state.sentimentConfigured}
-                  />
-                  <button
-                    type="button"
-                    className="o-btn o-btn-quiet"
-                    onClick={() => setEditorMode(TrackerEditorMode.Settings)}
-                  >
-                    <SlidersHorizontalIcon aria-hidden />
-                    Tracking settings
-                  </button>
-                  <RunNowAction
-                    run={liveRun}
-                    disabled={
-                      !state.providerConfigured || activePrompts.length === 0
-                    }
-                    onRun={() => setCostMode("check")}
-                  />
-                </>
-              ) : null
-            }
+            actions={headActions}
           />
         }
       >
@@ -291,7 +311,7 @@ function PromptTrackingContent({
               <TrackingOverview
                 trendOptions={(days) => aiTrendQueryOptions(projectId, days)}
                 brand={ownBrand ? aiBrandLabel(ownBrand) : "Your brand"}
-                collecting={busy}
+                collecting={collectingSelected}
                 share={share}
                 renderExport={(trend) => (
                   <VisibilityExport
@@ -309,7 +329,7 @@ function PromptTrackingContent({
                 state={state}
                 currentRun={currentRun}
                 results={results}
-                collecting={busy}
+                collecting={collectingSelected}
                 views={views}
                 onSetup={() => setEditorMode(TrackerEditorMode.Prompts)}
                 onEdit={setEditingPrompt}
@@ -320,45 +340,33 @@ function PromptTrackingContent({
             )}
             {tab === "topics" && (
               <TopicsView
-                state={state}
-                runId={currentRun?.id}
+                {...viewProps}
                 rows={results.data}
                 loading={results.isLoading}
                 error={results.error}
                 retry={() => void results.refetch()}
-                collecting={busy}
-                views={views}
               />
             )}
             {tab === "competitors" && (
               <CompetitorsView
-                projectId={projectId}
-                state={state}
-                runId={currentRun?.id}
+                {...viewProps}
                 rows={results.data}
                 trend={trendQuery.data}
                 loading={results.isLoading}
                 error={results.error}
                 retry={() => void results.refetch()}
-                collecting={busy}
-                views={views}
               />
             )}
             {tab === "citations" && (
-              <CitationsView
-                key={currentRun?.id ?? "new"}
-                projectId={projectId}
-                state={state}
-                runId={currentRun?.id}
-                collecting={busy}
-                views={views}
-              />
+              <CitationsView key={currentRun?.id ?? "new"} {...viewProps} />
             )}
             {tab === "recommendations" && (
-              <RecommendationsView
+              <RecommendationsView {...viewProps} />
+            )}
+            {tab === "bots" && (
+              <BotAnalyticsView
                 projectId={projectId}
                 runId={currentRun?.id}
-                collecting={busy}
                 views={views}
               />
             )}
@@ -381,7 +389,7 @@ function PromptTrackingContent({
         onSetCostMode={setCostMode}
         onSetEditingPrompt={setEditingPrompt}
         onSetChange={setChange}
-        onSetSelectedRun={setSelectedRun}
+        onSetSelectedRun={selectStartedRun}
         onSaved={saved}
         onReduce={(patch) => reduceTracking.mutate(patch)}
       />

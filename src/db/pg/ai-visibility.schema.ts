@@ -251,3 +251,80 @@ export const aiRecommendations = pgTable(
     index("ai_recommendations_project_status_idx").on(t.projectId, t.status),
   ],
 );
+
+// Project-scoped ingest API keys for POST /api/v1/ai-bots/ingest (SHA-256 hash only).
+export const aiBotKeys = pgTable(
+  "ai_bot_keys",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    keyHash: text("key_hash").notNull(),
+    keyPrefix: text("key_prefix").notNull(),
+    createdAt: text("created_at").notNull(),
+    revokedAt: text("revoked_at"),
+  },
+  (t) => [
+    index("ai_bot_keys_project_idx").on(t.projectId),
+    uniqueIndex("ai_bot_keys_hash_idx").on(t.keyHash),
+  ],
+);
+
+// Daily rolled-up AI crawler & referral traffic per path and status class.
+export const aiBotDailyStats = pgTable(
+  "ai_bot_daily_stats",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    botName: text("bot_name").notNull(),
+    botCategory: text("bot_category", {
+      enum: ["training", "search", "user_fetch", "referral"],
+    }).notNull(),
+    path: text("path").notNull(),
+    statusClass: text("status_class", {
+      enum: ["2xx", "3xx", "4xx", "5xx"],
+    }).notNull(),
+    hits: integer("hits").notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex("ai_bot_daily_stats_uniq_idx").on(
+      t.projectId,
+      t.day,
+      t.botName,
+      t.path,
+      t.statusClass,
+    ),
+    index("ai_bot_daily_stats_project_day_idx").on(t.projectId, t.day),
+  ],
+);
+
+// Recent raw AI bot and referral events (retained for 14 days).
+export const aiBotRecentEvents = pgTable(
+  "ai_bot_recent_events",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    botName: text("bot_name").notNull(),
+    botCategory: text("bot_category", {
+      enum: ["training", "search", "user_fetch", "referral"],
+    }).notNull(),
+    path: text("path").notNull(),
+    statusCode: integer("status_code").notNull(),
+    referrer: text("referrer"),
+    userAgent: text("user_agent"),
+    occurredAt: text("occurred_at").notNull(),
+  },
+  (t) => [
+    index("ai_bot_recent_events_project_occurred_idx").on(
+      t.projectId,
+      t.occurredAt,
+    ),
+  ],
+);

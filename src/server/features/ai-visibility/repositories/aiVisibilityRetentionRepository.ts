@@ -1,8 +1,9 @@
 import { and, asc, inArray, lt } from "drizzle-orm";
 import { db } from "@/db";
 import { aiRuns } from "@/db/schema";
+import { pruneOldBotEvents } from "./aiBotRepository";
 
-/** Deletes up to 80 finished runs older than 13 months, with their answers. */
+/** Deletes up to 80 finished runs older than 13 months, with their answers, and prunes old bot events. */
 export async function pruneAiHistory(now: Date) {
   const cutoff = new Date(now);
   cutoff.setUTCMonth(cutoff.getUTCMonth() - 13);
@@ -24,4 +25,5 @@ export async function pruneAiHistory(now: Date) {
         runs.map((r) => r.id),
       ),
     );
+  await pruneOldBotEvents(now);
 }
