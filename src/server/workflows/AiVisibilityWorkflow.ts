@@ -17,6 +17,7 @@ import {
   finalizeAiRun,
   markAiRunFailed,
 } from "@/server/features/ai-visibility/services/aiVisibilityRunOutcome";
+import { analyzeRunSentimentBestEffort } from "@/server/features/ai-visibility/services/aiVisibilitySentiment";
 import {
   settleAiRun,
   type AiPostedHold,
@@ -335,6 +336,15 @@ export class AiVisibilityWorkflow extends WorkflowEntrypoint<
       });
     } catch (error) {
       return failRun(error);
+    }
+    try {
+      await pgStep(step, "sentiment", FREE_STEP, () =>
+        analyzeRunSentimentBestEffort(runId),
+      );
+    } catch (error) {
+      console.warn(
+        `[ai-visibility] ${runId} sentiment: ${describeError(error)}`,
+      );
     }
     const lateUntil = event.timestamp.getTime() + LATE_READS_FOR_MS;
     for (let round = 1; pending.length > 0; round++) {

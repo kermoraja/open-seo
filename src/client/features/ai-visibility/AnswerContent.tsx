@@ -19,6 +19,7 @@ import {
   type AiBrandResult,
 } from "@/shared/ai-visibility";
 import { AiQueryError, aiVisibilityKey } from "./shared";
+import { SentimentBadge } from "./SentimentBadge";
 import { Favicon } from "@/client/components/optic";
 
 /**
@@ -245,9 +246,19 @@ function BrandEvidence({
         {brand.own ? <span className="av-pill av-pill-you">You</span> : null}
       </span>
       <span className="av-ev-status">
+        {brand.sentiment ? (
+          <SentimentBadge
+            sentiment={brand.sentiment}
+            score={brand.sentimentScore}
+            title={brand.sentimentSummary ?? undefined}
+          />
+        ) : null}
         {position ? <b title="Position in this answer">#{position}</b> : null}
         {status}
       </span>
+      {brand.sentimentSummary ? (
+        <p className="av-ev-sent-reason">{brand.sentimentSummary}</p>
+      ) : null}
     </li>
   );
 }

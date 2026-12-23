@@ -369,10 +369,10 @@ describe("AI visibility export", () => {
     const csv = r2Put.mock.calls[0]?.[1];
     expect(csv?.split("\r\n").slice(1)).toEqual([
       expect.stringContaining(
-        '"Question 0?","chatgpt","completed","","OpenSEO","https://openseo.so/pricing","OpenSEO"',
+        '"Question 0?","chatgpt","completed","","OpenSEO","","","https://openseo.so/pricing","OpenSEO"',
       ),
       expect.stringContaining(
-        '"Question 1?","chatgpt","completed","","Ahrefs","https://ahrefs.com/blog","Ahrefs"',
+        '"Question 1?","chatgpt","completed","","Ahrefs","","","https://ahrefs.com/blog","Ahrefs"',
       ),
     ]);
   });

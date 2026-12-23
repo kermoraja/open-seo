@@ -1,6 +1,8 @@
 import { groupByProp } from "remeda";
+import { computeVisibilityScore } from "@/shared/ai-visibility-results";
 import type {
   AiEngine,
+  AiSentimentSummary,
   AiTrend,
   AiTrendComparison,
   AiTrendCoverage,
@@ -12,10 +14,15 @@ import {
   type AiTrendInput,
 } from "@/types/schemas/ai-visibility";
 import {
+  getTrendBrandMatches,
   getTrendBreakdown,
   getTrendObservations,
   listTrendRuns,
 } from "../repositories/aiVisibilityTrendRepository";
+import {
+  computeBrandShares,
+  computeOwnPositions,
+} from "./aiVisibilityTrendShares";
 
 /** Below this share of planned answers collected in either period, hide the change. */
 const MIN_COVERAGE = 0.9;
@@ -44,6 +51,7 @@ interface Tally {
   answers: number;
   mentions: number;
   citations: number;
+  visibilityTotal: number;
 }
 interface Cell extends Tally {
   engine: AiEngine;
@@ -70,21 +78,34 @@ function addCoverage(coverage: AiTrendCoverage, rows: TrendRow[]) {
 }
 
 /** Adds answered rows only: failed or empty collections never count as absent. */
-function addAnswer(tally: Tally, row: TrendRow) {
+function addAnswer(
+  tally: Tally,
+  row: TrendRow,
+  ownPositions: Map<string, number>,
+) {
   if (!answered(row)) return;
   tally.answers++;
   if (row.mentioned) tally.mentions++;
   if (row.cited) tally.citations++;
+  tally.visibilityTotal += computeVisibilityScore({
+    mentioned: Boolean(row.mentioned),
+    cited: Boolean(row.cited),
+    position: row.observationId
+      ? (ownPositions.get(row.observationId) ?? null)
+      : null,
+  });
 }
 
 function emptyTally(): Tally {
-  return { answers: 0, mentions: 0, citations: 0 };
+  return { answers: 0, mentions: 0, citations: 0, visibilityTotal: 0 };
 }
 
 const mentionRate: Rate = (c) =>
   c.answers ? (c.mentions / c.answers) * 100 : null;
 const citationRate: Rate = (c) =>
   c.answers ? (c.citations / c.answers) * 100 : null;
+const visibilityScoreRate: Rate = (c) =>
+  c.answers ? c.visibilityTotal / c.answers : null;
 
 /**
  * A cell is one prompt, engine, collection market and own-brand identity.
@@ -176,10 +197,11 @@ function runRate(
   rows: { key: string; row: TrendRow }[],
   matched: Set<string>,
   rate: Rate,
+  ownPositions: Map<string, number>,
 ) {
   const tally = emptyTally();
   for (const { key, row } of rows)
-    if (!matched.size || matched.has(key)) addAnswer(tally, row);
+    if (!matched.size || matched.has(key)) addAnswer(tally, row, ownPositions);
   return round(rate(tally));
 }
 
@@ -194,16 +216,35 @@ export async function loadAiTrend(input: AiTrendInput): Promise<AiTrend> {
   const start = new Date(end - 2 * input.days * DAY_MS).toISOString();
   const through = new Date(end).toISOString();
   const runs = await listTrendRuns(input.projectId, start, through);
-  const rowsByRun = groupByProp(
-    await getTrendObservations(runs.map((run) => run.id)),
-    "runId",
+  const runIds = runs.map((run) => run.id);
+  const [observations, brandMatches] = await Promise.all([
+    getTrendObservations(runIds),
+    getTrendBrandMatches(runIds),
+  ]);
+  const ownPositions = computeOwnPositions(brandMatches);
+  const { brandShares, ownShareByRun } = computeBrandShares(
+    runs,
+    brandMatches,
+    split,
   );
+  const rowsByRun = groupByProp(observations, "runId");
   const periods = {
     current: { cells: new Map() as Cells, coverage: emptyCoverage() },
     previous: { cells: new Map() as Cells, coverage: emptyCoverage() },
   };
+  const sentiment: AiSentimentSummary = {
+    currentScore: null,
+    positive: 0,
+    neutral: 0,
+    negative: 0,
+    analyzed: 0,
+  };
+  let sentimentScoreSum = 0;
+  let sentimentScoreCount = 0;
+
   const runRows = runs.map((run) => {
-    const period = run.createdAt > split ? periods.current : periods.previous;
+    const inCurrent = run.createdAt > split;
+    const period = inCurrent ? periods.current : periods.previous;
     const all = rowsByRun[run.id] ?? [];
     // Prompts that name the brand would always mention it.
     const rows = all.filter((row) => !row.branded);
@@ -216,14 +257,33 @@ export async function loadAiTrend(input: AiTrendInput): Promise<AiTrend> {
         engine: row.engine,
         ...emptyTally(),
       };
-      addAnswer(cell, row);
+      addAnswer(cell, row, ownPositions);
       period.cells.set(key, cell);
+      if (inCurrent && answered(row) && row.mentioned && row.sentiment) {
+        sentiment.analyzed++;
+        if (row.sentiment === "positive") sentiment.positive++;
+        else if (row.sentiment === "neutral") sentiment.neutral++;
+        else if (row.sentiment === "negative") sentiment.negative++;
+        if (row.sentimentScore !== null && row.sentimentScore !== undefined) {
+          sentimentScoreSum += row.sentimentScore;
+          sentimentScoreCount++;
+        }
+      }
     }
     return { run, coverage, keyed };
   });
+  sentiment.currentScore = sentimentScoreCount
+    ? Math.round(sentimentScoreSum / sentimentScoreCount)
+    : null;
+
   const { current, previous } = periods;
   const mentions = metric(current.cells, previous.cells, mentionRate);
   const citations = metric(current.cells, previous.cells, citationRate);
+  const visibilityScore = metric(
+    current.cells,
+    previous.cells,
+    visibilityScoreRate,
+  );
   const status = comparison(
     current.coverage,
     previous.coverage,
@@ -243,6 +303,7 @@ export async function loadAiTrend(input: AiTrendInput): Promise<AiTrend> {
   const matched = {
     mention: matchedKeys(current.cells, previous.cells, mentionRate),
     citation: matchedKeys(current.cells, previous.cells, citationRate),
+    visibility: matchedKeys(current.cells, previous.cells, visibilityScoreRate),
   };
   return {
     days: input.days,
@@ -255,6 +316,9 @@ export async function loadAiTrend(input: AiTrendInput): Promise<AiTrend> {
     previous: { start, end: split, coverage: previous.coverage },
     mentions: shown(mentions),
     citations: shown(citations),
+    visibilityScore: shown(visibilityScore),
+    sentiment,
+    brandShares,
     engines: aiEngineSchema.options
       .filter((engine) => engines.has(engine))
       .map((engine) => {
@@ -269,8 +333,20 @@ export async function loadAiTrend(input: AiTrendInput): Promise<AiTrend> {
     runs: runRows.map(({ run, coverage, keyed }) => ({
       runId: run.id,
       createdAt: run.createdAt,
-      mentionRate: runRate(keyed, matched.mention, mentionRate),
-      citationRate: runRate(keyed, matched.citation, citationRate),
+      mentionRate: runRate(keyed, matched.mention, mentionRate, ownPositions),
+      citationRate: runRate(
+        keyed,
+        matched.citation,
+        citationRate,
+        ownPositions,
+      ),
+      visibilityScore: runRate(
+        keyed,
+        matched.visibility,
+        visibilityScoreRate,
+        ownPositions,
+      ),
+      shareOfVoice: ownShareByRun.get(run.id) ?? null,
       coverage,
     })),
   };

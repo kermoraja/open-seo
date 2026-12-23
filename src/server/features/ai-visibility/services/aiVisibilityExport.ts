@@ -48,6 +48,8 @@ export async function exportAiData(input: AiExportInput, baseUrl: string) {
             "status",
             "collected_at",
             "brand_mentions",
+            "own_sentiment",
+            "own_sentiment_score",
             "citation_urls",
             "answer",
           ]
@@ -65,6 +67,8 @@ export async function exportAiData(input: AiExportInput, baseUrl: string) {
                 .filter((b) => b.mentioned)
                 .map((b) => aiBrandLabel(b))
                 .join("; "),
+              a.observation.brands.find((b) => b.own)?.sentiment ?? "",
+              a.observation.brands.find((b) => b.own)?.sentimentScore ?? "",
               a.sources.map((s) => s.url).join("; "),
               a.answerText,
             ]

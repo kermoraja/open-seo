@@ -25,6 +25,7 @@ import {
   aiTrendSchema,
   aiTrendBreakdownSchema,
   startAiResearchSetupSchema,
+  analyzeAiSentimentSchema,
 } from "@/types/schemas/ai-visibility";
 
 export const generateAiVisibilityPrompts = createServerFn({ method: "POST" })
@@ -199,4 +200,14 @@ export const exportAiVisibilityData = createServerFn({ method: "POST" })
       { ...data, projectId: context.projectId },
       getPublicOrigin(getRequest()),
     ),
+  );
+
+export const analyzeAiVisibilitySentiment = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(analyzeAiSentimentSchema)
+  .handler(({ data, context }) =>
+    AiVisibilityService.analyzeSentiment({
+      ...data,
+      projectId: context.projectId,
+    }),
   );

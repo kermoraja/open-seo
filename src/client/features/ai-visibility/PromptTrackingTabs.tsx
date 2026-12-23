@@ -3,6 +3,7 @@ import { Seg } from "@/client/components/optic";
 
 export const PROMPT_TRACKING_TABS = [
   { value: "prompts", label: "Prompts" },
+  { value: "topics", label: "Topics" },
   { value: "competitors", label: "Competitors" },
   { value: "citations", label: "Citations" },
 ] as const;

@@ -9,10 +9,13 @@ import {
   type AiEngine,
   type AiObservationRow,
   type AiTrackerState,
+  type AiTrend,
 } from "@/shared/ai-visibility";
 import { summarizeAiBrands } from "@/shared/ai-visibility-results";
 import { EngineFilter } from "./EngineFilter";
 import { EngineMark, pct, useWidth } from "./marks";
+import { SentimentBadge, sentimentFromScore } from "./SentimentBadge";
+import { ShareOfVoiceChart } from "./ShareOfVoiceChart";
 import { SuggestedCompetitors } from "./SuggestedCompetitors";
 import { AiQueryError } from "./shared";
 
@@ -24,6 +27,7 @@ export function CompetitorsView({
   state,
   runId,
   rows,
+  trend,
   loading,
   error,
   retry,
@@ -34,6 +38,7 @@ export function CompetitorsView({
   state: AiTrackerState;
   runId: string | undefined;
   rows: AiObservationRow[] | undefined;
+  trend?: AiTrend;
   loading: boolean;
   error: unknown;
   retry: () => void;
@@ -46,8 +51,9 @@ export function CompetitorsView({
   const boxRef = useRef<HTMLDivElement>(null);
   const width = useWidth(boxRef);
   const columns = {
-    models: width >= 820 ? engines : [],
-    detail: width >= 560,
+    models: width >= 1020 ? engines : [],
+    detail: width >= 620,
+    sentiment: width >= 760,
   };
   const { scoped, summaries, total } = brandShares(rows ?? [], engines);
   const perEngine = new Map(
@@ -64,7 +70,8 @@ export function CompetitorsView({
     "minmax(140px, 1.4fr)",
     "minmax(120px, 1fr)",
     "88px",
-    ...(columns.detail ? ["80px", "88px"] : []),
+    ...(columns.detail ? ["80px", "80px", "88px"] : []),
+    ...(columns.sentiment ? ["112px"] : []),
     ...columns.models.map(() => "64px"),
   ].join(" ");
 
@@ -132,11 +139,22 @@ export function CompetitorsView({
               </Th>
               <Th
                 end
+                help="Composite 0–100 score combining mention, position, and citation"
+              >
+                Visibility
+              </Th>
+              <Th
+                end
                 help="Where answers name the brand, on average (1 = first)"
               >
                 Avg. position
               </Th>
             </>
+          ) : null}
+          {columns.sentiment ? (
+            <Th end help="Average sentiment score in answers naming the brand">
+              Sentiment
+            </Th>
           ) : null}
           {columns.models.map((engine) => (
             <Th
@@ -157,6 +175,7 @@ export function CompetitorsView({
               total={total}
               engines={columns.models}
               detail={columns.detail}
+              sentiment={columns.sentiment}
               perEngine={perEngine}
             />
           ))}
@@ -194,6 +213,7 @@ export function CompetitorsView({
           </span>
         </div>
       ) : null}
+      {runId && trend ? <ShareOfVoiceChart trend={trend} /> : null}
       <div ref={boxRef}>{body}</div>
       {runId ? (
         <SuggestedCompetitors
@@ -232,15 +252,20 @@ function BrandRow({
   total,
   engines,
   detail,
+  sentiment,
   perEngine,
 }: {
   brand: AiBrandSummary;
   total: number;
   engines: AiEngine[];
   detail: boolean;
+  sentiment: boolean;
   perEngine: Map<AiEngine, Map<string, AiBrandSummary>>;
 }) {
   const share = pct(brand.mentions, total) ?? 0;
+  const avgSentiment = brand.sentimentScoreCount
+    ? Math.round(brand.sentimentScoreTotal / brand.sentimentScoreCount)
+    : null;
   return (
     <div
       className="o-row o-row-static av-brow"
@@ -282,6 +307,13 @@ function BrandRow({
             {brand.answers ? "%" : ""}
           </span>
           <span className="o-cell o-num" role="cell">
+            {brand.visibilityScore != null ? (
+              Math.round(brand.visibilityScore)
+            ) : (
+              <span className="o-nil">–</span>
+            )}
+          </span>
+          <span className="o-cell o-num" role="cell">
             {brand.positionCount ? (
               (brand.positionTotal / brand.positionCount).toFixed(1)
             ) : (
@@ -289,6 +321,19 @@ function BrandRow({
             )}
           </span>
         </>
+      ) : null}
+      {sentiment ? (
+        <span className="o-cell o-num" role="cell">
+          {avgSentiment != null ? (
+            <SentimentBadge
+              sentiment={sentimentFromScore(avgSentiment)}
+              score={avgSentiment}
+              title={`${brand.positiveCount} pos / ${brand.neutralCount} neu / ${brand.negativeCount} neg`}
+            />
+          ) : (
+            <span className="o-nil">–</span>
+          )}
+        </span>
       ) : null}
       {engines.map((engine) => {
         const summary = perEngine.get(engine)?.get(brand.domain);

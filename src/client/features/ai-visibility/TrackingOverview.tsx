@@ -4,6 +4,7 @@ import { InfoIcon, WarningIcon } from "@phosphor-icons/react";
 import { RateBar, Seg, SectionMessage } from "@/client/components/optic";
 import type { AiTrend, AiTrendMetric } from "@/shared/ai-visibility";
 import { Delta, EngineName } from "./marks";
+import { SentimentBadge, sentimentFromScore } from "./SentimentBadge";
 import { SERIES, trendPoints, VisibilityChart } from "./VisibilityChart";
 import { aiDay } from "./dates";
 
@@ -122,6 +123,15 @@ export function TrackingOverview<K extends readonly unknown[]>({
                 change={trend?.citations}
                 compared={compared}
               />
+              <Metric
+                label="Visibility score"
+                help="Composite 0–100 score combining mention, position, and citation."
+                value={trend ? rate(trend.visibilityScore.current) : undefined}
+                change={trend?.visibilityScore}
+                compared={compared}
+                unit=""
+              />
+              <SentimentMetric sentiment={trend?.sentiment} />
               <div
                 className="o-metric"
                 title="Your share of every tracked brand's mentions in the latest run, non-branded prompts only."
@@ -270,12 +280,46 @@ export function TrackingOverview<K extends readonly unknown[]>({
   );
 }
 
+function SentimentMetric({
+  sentiment,
+}: {
+  sentiment: AiTrend["sentiment"] | undefined;
+}) {
+  return (
+    <div
+      className="o-metric"
+      title="Sentiment of AI answers that mention your brand (non-branded prompts)."
+    >
+      <dt>Sentiment</dt>
+      <dd>
+        {!sentiment ? (
+          <span className="o-ghost av-ghost-v" />
+        ) : sentiment.analyzed > 0 && sentiment.currentScore !== null ? (
+          <>
+            <SentimentBadge
+              sentiment={sentimentFromScore(sentiment.currentScore)}
+              score={sentiment.currentScore}
+            />
+            <span className="o-u">
+              {sentiment.positive} pos · {sentiment.neutral} neu ·{" "}
+              {sentiment.negative} neg
+            </span>
+          </>
+        ) : (
+          <span className="o-v o-nil">–</span>
+        )}
+      </dd>
+    </div>
+  );
+}
+
 function Metric({
   label,
   help,
   value,
   change,
   compared,
+  unit = "%",
 }: {
   label: string;
   help: string;
@@ -283,6 +327,7 @@ function Metric({
   value: number | null | undefined;
   change: AiTrendMetric | undefined;
   compared: boolean;
+  unit?: string;
 }) {
   return (
     <div className="o-metric" title={help}>
@@ -294,7 +339,10 @@ function Metric({
           <span className="o-v o-nil">–</span>
         ) : (
           <>
-            <span className="o-v">{value}%</span>
+            <span className="o-v">
+              {value}
+              {unit}
+            </span>
             {compared ? (
               <Delta change={change?.change ?? null} />
             ) : (

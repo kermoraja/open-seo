@@ -172,6 +172,12 @@ export const aiMatches = sqliteTable(
     cited: integer("cited", { mode: "boolean" }).notNull(),
     // Character offset of the first mention in the answer's plain text.
     firstMention: integer("first_mention"),
+    sentiment: text("sentiment", {
+      enum: ["positive", "neutral", "negative"],
+    }),
+    sentimentScore: integer("sentiment_score"),
+    sentimentSummary: text("sentiment_summary"),
+    sentimentAnalyzedAt: text("sentiment_analyzed_at"),
   },
   (t) => [
     uniqueIndex("ai_matches_observation_domain_idx").on(

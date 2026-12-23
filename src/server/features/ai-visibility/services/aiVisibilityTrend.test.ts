@@ -7,6 +7,7 @@ import { loadAiTrend } from "./aiVisibilityTrend";
 const mocks = vi.hoisted(() => ({
   listTrendRuns: vi.fn(),
   getTrendObservations: vi.fn(),
+  getTrendBrandMatches: vi.fn(),
 }));
 vi.mock("../repositories/aiVisibilityTrendRepository", () => mocks);
 
@@ -32,6 +33,7 @@ function answer(
   overrides: Partial<Row> = {},
 ): Row {
   return {
+    observationId: `${runId}:${promptId}`,
     runId,
     promptId,
     engine: "chatgpt",
@@ -42,6 +44,9 @@ function answer(
     brandDomain: "openseo.so",
     mentioned,
     cited: false,
+    firstMention: mentioned ? 0 : null,
+    sentiment: null,
+    sentimentScore: null,
     ...overrides,
   };
 }
@@ -55,6 +60,7 @@ const failed = (runId: string, promptId: string) =>
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-10-01T12:00:00.000Z") });
+  mocks.getTrendBrandMatches.mockResolvedValue([]);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -142,4 +148,58 @@ describe("loadAiTrend", () => {
       });
     },
   );
+
+  it("computes visibilityScore, sentiment summary, and brandShares", async () => {
+    mocks.listTrendRuns.mockResolvedValue([run("old", 10), run("new", 1)]);
+    mocks.getTrendObservations.mockResolvedValue([
+      answer("old", "a", false),
+      answer("new", "a", true, {
+        cited: true,
+        sentiment: "positive",
+        sentimentScore: 70,
+      }),
+    ]);
+    mocks.getTrendBrandMatches.mockResolvedValue([
+      {
+        runId: "new",
+        observationId: "new:a",
+        domain: "openseo.so",
+        name: "OpenSEO",
+        own: true,
+        mentioned: true,
+        cited: true,
+        firstMention: 0,
+      },
+      {
+        runId: "new",
+        observationId: "new:a",
+        domain: "ahrefs.com",
+        name: "Ahrefs",
+        own: false,
+        mentioned: true,
+        cited: false,
+        firstMention: 12,
+      },
+    ]);
+
+    const trend = await loadAiTrend(input);
+
+    expect(trend.visibilityScore).toMatchObject({
+      current: 100,
+      previous: 0,
+      change: 100,
+    });
+    expect(trend.sentiment).toEqual({
+      currentScore: 70,
+      positive: 1,
+      neutral: 0,
+      negative: 0,
+      analyzed: 1,
+    });
+    expect(trend.brandShares.map((b) => [b.domain, b.latestShare])).toEqual([
+      ["openseo.so", 50],
+      ["ahrefs.com", 50],
+    ]);
+    expect(trend.runs[1]?.shareOfVoice).toBe(50);
+  });
 });
